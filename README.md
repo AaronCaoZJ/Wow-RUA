@@ -109,6 +109,8 @@ Human Action Pretraining (HAP) methods pretrain robot policies on human behavior
 
 - **The Harness**, The Harness: One Agent Harness for Anything that Acts. [![arXiv](https://img.shields.io/badge/arXiv-2612.39739-b31b1b.svg)](https://arxiv.org/abs/2612.39739) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://harness.lmms-lab.com/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/EvolvingLMMs-Lab/the-harness)
 
+- **WorldRUA**, WorldRUA: Zero-Shot Robot-Use Agents with a Built-in World Model. [![arXiv](https://img.shields.io/badge/arXiv-2612.38306-b31b1b.svg)](https://arxiv.org/abs/2612.38306) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://wuro-ai.github.io/WorldRUA/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/WURO-AI/WorldRUA)
+
 - **StreamingRUA**, StreamingRUA: Physical Choices Are All You Need for Streaming Robot-Use Agents. [![arXiv](https://img.shields.io/badge/arXiv-2612.37232-b31b1b.svg)](https://arxiv.org/abs/2612.37232) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/mikamikasuki/StreamingRUA)
 
 - **AsyncRUA**, Keep Moving, Robot. [![arXiv](https://img.shields.io/badge/arXiv-2612.35234-b31b1b.svg)](https://arxiv.org/abs/2612.35234) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://suhzhang.github.io/AsyncRUA/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/SuhZhang/AsyncRUA)
