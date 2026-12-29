@@ -483,6 +483,8 @@ Human Action Pretraining (HAP) methods pretrain robot policies on human behavior
 
 ## World Action Models
 
+- **Gamma-Zero**, Gamma-Zero (γ₀): A Coarse-to-Fine World-Action Model for Humanoid Loco-Manipulation. [![arXiv](https://img.shields.io/badge/arXiv-2612.44265-b31b1b.svg)](https://arxiv.org/abs/2612.44265) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://gamma0-robotics.github.io/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/Gamma-Robot/Gamma-Zero)
+
 - **I-WAM**, I-WAM: Data-Efficient In-Context Learning from Human Videos with Supervised Interaction Tokens. [![arXiv](https://img.shields.io/badge/arXiv-2612.21000-b31b1b.svg)](https://arxiv.org/abs/2612.21000) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://primorlee.github.io/I-WAM/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/primorLee/I-WAM)
 
 - **TouchWAM**, TouchWAM: Unification Unlocks Scale for Tactile Dexterous World Action Models. [![arXiv](https://img.shields.io/badge/arXiv-2612.09653-b31b1b.svg)](https://arxiv.org/abs/2612.09653) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://touchwam.phanes-ai.com/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/PhanesAI/TouchWAM)
