@@ -103,6 +103,8 @@ Human Action Pretraining (HAP) methods pretrain robot policies on human behavior
 
 ## Robot-Use Agents
 
+- **RUA-R1**, RUA-R1: Scaling Reinforcement Learning across Heterogeneous Simulators for Robot-Use Agents. [![arXiv](https://img.shields.io/badge/arXiv-2612.41437-b31b1b.svg)](https://arxiv.org/abs/2612.41437) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://rua-r1.github.io/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/RLinf/RLinf/tree/reproduce/rua-r1)
+
 - **WEDex**, WEDex: Can Frontier Models Control Two Dexterous Hands in the Real World? [![arXiv](https://img.shields.io/badge/arXiv-2612.40532-b31b1b.svg)](https://arxiv.org/abs/2612.40532) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://worldengine.ai/wedex/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/worldEngineDev/WEDex-Harness)
 
 - **The Harness**, The Harness: One Agent Harness for Anything that Acts. [![arXiv](https://img.shields.io/badge/arXiv-2612.39739-b31b1b.svg)](https://arxiv.org/abs/2612.39739) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://harness.lmms-lab.com/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/EvolvingLMMs-Lab/the-harness)
