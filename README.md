@@ -213,6 +213,8 @@ Human Action Pretraining (HAP) methods pretrain robot policies on human behavior
 
 - **Dream2Flow**, Dream2Flow: Bridging Video Generation and Open-World Manipulation with 3D Object Flow. [![arXiv](https://img.shields.io/badge/arXiv-2512.24766-b31b1b.svg)](https://arxiv.org/abs/2512.24766) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://dream2flow.github.io) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/KDharmarajanDev/Dream2Flow)
 
+- **VAGEN**, VAGEN: Reinforcing World Model Reasoning for Multi-Turn VLM Agents. [![arXiv](https://img.shields.io/badge/arXiv-2510.16907-b31b1b.svg)](https://arxiv.org/abs/2510.16907) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://vagen-ai.github.io/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/mll-lab-nu/VAGEN)
+
 - [⭐️] **ReKep**, ReKep: Spatio-Temporal Reasoning of Relational Keypoint Constraints for Robotic Manipulation. [![arXiv](https://img.shields.io/badge/arXiv-2409.01652-b31b1b.svg)](https://arxiv.org/abs/2409.01652) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://rekep-robot.github.io) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/huangwl18/ReKep)
 
 - **Language Models as Zero-Shot Trajectory Generators**. [![arXiv](https://img.shields.io/badge/arXiv-2310.11604-b31b1b.svg)](https://arxiv.org/abs/2310.11604) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://www.robot-learning.uk/language-models-trajectory-generators) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/kwonathan/language-models-trajectory-generators)
