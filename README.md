@@ -105,6 +105,8 @@ Human Action Pretraining (HAP) methods pretrain robot policies on human behavior
 
 - **WEDex**, WEDex: Can Frontier Models Control Two Dexterous Hands in the Real World? [![arXiv](https://img.shields.io/badge/arXiv-2612.40532-b31b1b.svg)](https://arxiv.org/abs/2612.40532) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://worldengine.ai/wedex/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/worldEngineDev/WEDex-Harness)
 
+- **The Harness**, The Harness: One Agent Harness for Anything that Acts. [![arXiv](https://img.shields.io/badge/arXiv-2612.39739-b31b1b.svg)](https://arxiv.org/abs/2612.39739) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://harness.lmms-lab.com/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/EvolvingLMMs-Lab/the-harness)
+
 - **StreamingRUA**, StreamingRUA: Physical Choices Are All You Need for Streaming Robot-Use Agents. [![arXiv](https://img.shields.io/badge/arXiv-2612.37232-b31b1b.svg)](https://arxiv.org/abs/2612.37232) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/mikamikasuki/StreamingRUA)
 
 - **AsyncRUA**, Keep Moving, Robot. [![arXiv](https://img.shields.io/badge/arXiv-2612.35234-b31b1b.svg)](https://arxiv.org/abs/2612.35234) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://suhzhang.github.io/AsyncRUA/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/SuhZhang/AsyncRUA)
@@ -166,6 +168,8 @@ Human Action Pretraining (HAP) methods pretrain robot policies on human behavior
 - [⭐️] **PEAR**, Training Reasoning Models in Simulation to Natively Use Real Robots. [![arXiv](https://img.shields.io/badge/arXiv-2611.18562-b31b1b.svg)](https://arxiv.org/abs/2611.18562) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://mit-han-lab.github.io/pear-blog/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/mit-han-lab/pear)
 
 - **ACE-CaP-0**, ACE-CaP-0: Real-World Code-as-Policies in the Era of Experience. [![arXiv](https://img.shields.io/badge/arXiv-2611.16872-b31b1b.svg)](https://arxiv.org/abs/2611.16872) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://acerobotics2025.github.io/ACE-CaP/)
+
+- **JustRUA**, JustRUA: A Controlled Study of GPT-6 Robot-Use Agents. [![arXiv](https://img.shields.io/badge/arXiv-2611.16009-b31b1b.svg)](https://arxiv.org/abs/2611.16009) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://zefanw.github.io/JustRUA/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/ZefanW/JustRUA)
 
 - [🌟] **Embodied First Exam** [![arXiv](https://img.shields.io/badge/arXiv-2611.12177-b31b1b.svg)](https://arxiv.org/abs/2611.12177) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://www.embodied-first-exam.ai/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/mll-lab-nu/embodied-first-exam)
 
