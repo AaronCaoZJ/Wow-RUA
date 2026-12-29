@@ -107,6 +107,8 @@ Human Action Pretraining (HAP) methods pretrain robot policies on human behavior
 
 - **StreamingRUA**, StreamingRUA: Physical Choices Are All You Need for Streaming Robot-Use Agents. [![arXiv](https://img.shields.io/badge/arXiv-2612.37232-b31b1b.svg)](https://arxiv.org/abs/2612.37232) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/mikamikasuki/StreamingRUA)
 
+- **AsyncRUA**, Keep Moving, Robot. [![arXiv](https://img.shields.io/badge/arXiv-2612.35234-b31b1b.svg)](https://arxiv.org/abs/2612.35234) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://suhzhang.github.io/AsyncRUA/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/SuhZhang/AsyncRUA)
+
 - **Datum**, Datum: A Simple yet Surprisingly Strong Baseline for Native Robot-Use Agents. [![arXiv](https://img.shields.io/badge/arXiv-2612.35146-b31b1b.svg)](https://arxiv.org/abs/2612.35146) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://bennidict23.github.io/Datum-4B/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/bennidict23/Datum-4B)
 
 - **AuroRUA**, AuroRUA: Training VLMs into Open-Source Robot-Use Agents with Reflective Fine-Tuning. [![arXiv](https://img.shields.io/badge/arXiv-2612.31345-b31b1b.svg)](https://arxiv.org/abs/2612.31345) [![Website](https://img.shields.io/badge/Website-Link-blue)](https://auro-rua.github.io/) [![Code](https://img.shields.io/badge/Code-Link-black)](https://github.com/ruili3/auro-rua)
