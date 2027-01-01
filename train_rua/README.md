@@ -44,7 +44,7 @@ Trained core works by method and exit:
 | Method \ Exit | Direct action | Tools & code |
 | --- | --- | --- |
 | Demo SFT | Datum | Lento 1.0, PodeRUA |
-| Teacher distillation | | Guava, AuroRUA |
+| Teacher distillation | Second Nature | Guava, AuroRUA |
 | Pure RL | PEAR, PEAR-Go, Neso, Robota-PD | RUA-R1, η0-RL, PRIME |
 | SFT then RL | RoMA | CaPtain, Fast-RUA, PyRUA-Coder |
 | Continued pretraining | SPAR, η0 | |
@@ -87,8 +87,8 @@ Patterns:
 - **Cold start.** Direct RL on small models does not work. Datum trained a 4B model the PEAR way and got 4 successes in 1,952 attempts. The current fix is to give a signal before RL: change the interface (code instead of poses, [§5](#5-model-side-architecture)), use a curriculum, or do scripted-demo SFT.
 - **Fewer wasted rollouts.** [GoodRUA](https://arxiv.org/abs/2612.44628) allocates rollouts by layout and adds corrective on-policy distillation: informative groups rise from 17.9% to 51.0%. [RoboX](https://arxiv.org/abs/2612.46910)'s scaffold cuts all-fail groups from 24.4% (Claude Code) to 5.3%.
 - **Privileged information only in the reward.** Robota-PD's teacher, CaPtain's physics critic and Neso's progress all use simulator privileges, and none is needed at test time.
-- **On-policy distillation vs online RL.** [Robo-MOPD](https://arxiv.org/abs/2611.30997)'s on-policy distillation beats online RL by 13.0 points on LIBERO-10; an [OPD small planner](https://arxiv.org/abs/2612.03077) beats offline SFT by 7.75 points; AuroRUA's rerun-from-failure fine-tuning beats GRPO from the same SFT start.
-- **Hierarchical RL.** [Neso-Flash](https://arxiv.org/abs/2612.49170) starts from Neso-27B: inside one model a Thinker spawns a non-thinking Actor, credit is assigned by hierarchical progress, and forked trajectories are trained with shared-prefix trees (abstract only).
+- **On-policy distillation vs online RL.** [Robo-MOPD](https://arxiv.org/abs/2611.30997)'s on-policy distillation beats online RL by 13.0 points on LIBERO-10; an [OPD small planner](https://arxiv.org/abs/2612.03077) beats offline SFT by 7.75 points; AuroRUA's rerun-from-failure fine-tuning beats GRPO from the same SFT start. In [RoboLesson](https://arxiv.org/abs/2612.50057), from the same starting checkpoint, one more round of SFT on reference-program data reaches 75/131 in 7 h on 32 H200, while RL reaches 66/131 in 23.4 h on 64 H200 plus 8 A100.
+- **Hierarchical RL.** [Neso-Flash](https://arxiv.org/abs/2612.49170) starts from Neso-27B: inside one model a Thinker spawns a non-thinking Actor. Each motion is rewarded by its progress gain, the Thinker is credited per delegation and the Actor per call, trajectory-level and role-level group-normalized advantages are added, and forked trajectories share one prefix tree in training. It trains only on LIBERO-Spatial and reports no ablation of hierarchical against flat RL.
 - **Length in the reward.** PEAR-Go discounts thinking beyond a per-turn budget and generates 78% fewer tokens per episode; [FlashRobo](https://arxiv.org/abs/2612.36461) continues PEAR with a length-aware reward, cutting tokens per episode to 0.66× with +4.4 points on average; η0-RL trains low / medium / xhigh reasoning-effort groups.
 
 ## 4. Base models and continued pretraining
@@ -115,7 +115,7 @@ Action representation is part of the interface, but it decides whether RL can st
 - **Code vs poses.** Same base, only the interface changed: PRIME's base gets 1.6% with poses and 19.0% with code, and under the pose interface each RL step takes about 400 minutes.
 - **Let the harness do geometry.** PodeRUA's 2B model only outputs 2D image points and 3D offsets (from the visible surface point to where the gripper should make contact, e.g. 3.5 cm below a cup rim); back-projection and IK are done by 9 deterministic primitives (about 230 lines). Removing the offset drops RoboDojo from 30.1% to 11.6%. This split is also what lets the training data be generated from simulator ground truth.
 - **Code history as memory.** PodeRUA keeps variables across turns in the code session. Removing the code history drops RoboDojo from 30.1% to 16.8%, and memory-type tasks from 52.7% to 23.3%.
-- **Thinking: trained shorter, or routed.** Reasoning per decision keeps shrinking: PEAR about 3.23k thinking tokens → FlashRobo median 454 → Fast-RUA 100–300 tokens per response → Lento writes no explicit chain of thought → JevBot generates no tokens. PyRUA-Coder writes comments instead of thinking (18–45× fewer tokens). Unified-RUA skips thinking on 88% of turns, and removing the thinking router costs only 0.6 points. Two December designs separate thinking from acting inside one model: Neso-Flash's Thinker spawns a non-thinking Actor (4.17× action throughput on LIBERO), and [Second Nature](https://arxiv.org/abs/2612.47702) consolidates its own successful thinking-mode episodes into a habit mode and switches back to thinking when a monitor flags trouble (84.7% vs 83.7% with full reasoning, 15× faster median episode; both abstract only).
+- **Thinking: trained shorter, or routed.** Reasoning per decision keeps shrinking: PEAR about 3.23k thinking tokens → FlashRobo median 454 → Fast-RUA 100–300 tokens per response → Lento writes no explicit chain of thought → JevBot generates no tokens. PyRUA-Coder writes comments instead of thinking (18–45× fewer tokens). Unified-RUA skips thinking on 88% of turns, and removing the thinking router costs only 0.6 points. Two December designs separate thinking from acting inside one model. Neso-Flash's Thinker spawns a non-thinking Actor: 4.17× action throughput and 164.86 vs 789.64 tokens per action on LIBERO. [Second Nature](https://arxiv.org/abs/2612.47702) trains a LoRA habit mode (r=64) on its own successful thinking-mode episodes, then distills its thinking mode into it on-policy; a proprioceptive monitor switches back to thinking on backtracking, oscillation or a re-opened gripper. On held-out LIBERO initial states the habit mode gets 84.7% against 83.7% with full reasoning, with median episode time 162.9→10.8 s; on counterfactual new goals it gets 33.5% against 48.0%, because a strong habit overrides the new goal.
 - **Where Ora sits.** Ora keeps the RUA's multi-turn conversation and text reasoning, but its actions come from a learned codebook, so under our definition it is a VLA. It is the closest VLA to an RUA and the clearest reference for what an action-native backbone buys: 58.1 ms per step, but 53.5% on RoboDojo-RC real-robot tasks against 97.3% for GPT-6.2 Astra with Codex.
 
 ## 6. Status of claims
@@ -159,6 +159,7 @@ Core trained works, sorted by date. Org names are shortened; "Weights" means rel
 | [η0-RL](https://arxiv.org/abs/2612.45317) | 12-28 | OpenMOSS | Qwen3.8-27B | Tools & code | Pure RL | RLVR inside five coding harnesses; 438 tasks 11.2→79.3% | Not seen |
 | [PodeRUA](https://arxiv.org/abs/2612.45377) | 12-28 | MSU, Cisco, IBM Research | RynnBrain1.1-2B | Tools & code | Demo SFT | Code demos from simulator ground truth, no frontier model; LIBERO 90.2%, RoboDojo 30.08% | Not seen |
 | [Robota-PD](https://arxiv.org/abs/2612.46308) | 12-29 | NVIDIA | Qwen3.8-27B | Direct action | Pure RL | Privileged teacher enters only the reward; Lite LIBERO four suites 71.3% | Not seen |
+| [Second Nature](https://arxiv.org/abs/2612.47702) | 12-30 | AgiBot, ZJU, Tsinghua, PKU et al. | Qwen3.8-27B-PEAR + LoRA | Direct action | Teacher distillation | Own thinking mode distilled into a no-reasoning habit mode; LIBERO 84.7% vs 83.7%, 15× faster | Not yet |
 
 ## 9. More trained works
 
@@ -167,7 +168,7 @@ One line each, newest first within a group.
 **Demo SFT**
 
 - [TaskJev](https://arxiv.org/abs/2612.50648) · 12-31 · Orchestrated VLA · A streaming verifier trained on existing manipulation data replaces periodic VLM polling; +58.3% relative success on a real Piper (abstract).
-- [RoboLesson](https://arxiv.org/abs/2612.50057) · 12-31 · Direct action · An automatic curriculum loop: diagnose weaknesses, generate scenes and corrective supervision, update, re-evaluate on held-out tasks; Qwen3.6-35B 16.79→64.12% after three rounds (abstract).
+- [RoboLesson](https://arxiv.org/abs/2612.50057) · 12-31 · Tools & code · An automatic curriculum loop: diagnose weaknesses, generate scenes, produce data with privileged reference programs, run SFT, re-evaluate; Qwen3.6-35B 16.79→64.12% after three rounds on the authors' 131 tasks, simulation only.
 - [PreMo](https://arxiv.org/abs/2612.47921) · 12-30 · Direct action · Reads a B-spline trajectory from frozen VLM hidden states; LIBERO +8.8 points over the text agent on the same VLM, real robot 93.3% on 4 tasks (abstract).
 - [WoRV-0](https://arxiv.org/abs/2612.47164) · 12-29 · Direct action · 26K behavior-tree expert demos with memory annotations; RoboMME 93.1%, but all three eval domains are in the training data.
 - [S²Ctrl](https://arxiv.org/abs/2612.45130) · 12-28 · Orchestrated VLA · A VLM looks ahead asynchronously and a 1.71M-parameter module decides whether to steer the VLA; π0.5 +3.31 points on average.
@@ -179,7 +180,6 @@ One line each, newest first within a group.
 
 **Teacher distillation**
 
-- [Second Nature](https://arxiv.org/abs/2612.47702) · 12-30 · Direct action · Its own thinking mode is the teacher: successes are consolidated into a fast habit mode; 15× faster median episode on familiar LIBERO tasks (abstract; whether weights change is still to check).
 - [LazyRUA](https://arxiv.org/abs/2612.42814) · 12-26 · Tools & code · Distills a frozen planner into a 146k-parameter continuation controller; planner calls −26.3%.
 - [NetScribe](https://arxiv.org/abs/2612.40615) · 12-23 · Offline program / policy · A VLM writes policy-network weights in one pass, supervised by verified expert networks; unseen tasks 18.5% vs 5.5% for fine-tuned π0.5, simulation only.
 - [OPD small planner](https://arxiv.org/abs/2612.03077) · 12-02 · Orchestrated VLA · A 4B planner distills an open 27B teacher on-policy and calls a frozen VLA; LIBERO-Pro 65.1%.
@@ -187,7 +187,7 @@ One line each, newest first within a group.
 
 **Pure RL**
 
-- [Neso-Flash](https://arxiv.org/abs/2612.49170) · 12-30 · Direct action · Thinker–Actor inside one model, hierarchical RL from Neso-27B; LIBERO 4.17× action throughput, 79.1% fewer tokens per action, 2.18× faster successful episodes (abstract).
+- [Neso-Flash](https://arxiv.org/abs/2612.49170) · 12-30 · Direct action · Thinker–Actor inside one 27B model, hierarchical RL from Neso-27B on LIBERO-Spatial only; 4.17× action throughput, 9 LIBERO variants 54.3% vs 50.2% for Neso, no ablations.
 - [RoboX](https://arxiv.org/abs/2612.46910) · 12-29 · Direct action · Mainly a scaffold for frozen Astra; RL trains one 125B MoE; unseen-category tasks 36.8→44.1%.
 - [FlashRobo](https://arxiv.org/abs/2612.36461) · 12-22 · Direct action · Continues PEAR with a length-aware reward; tokens per episode 0.66×, +4.4 points on average.
 - [Fast Monitor, Slow Agent](https://arxiv.org/abs/2612.26338) · 12-16 · Tools & code · GRPO trains a staged monitor that decides when to interrupt a code policy; offline recall 19.82→96.40%.
@@ -212,4 +212,4 @@ One line each, newest first within a group.
 
 ---
 
-Maintained alongside our Chinese RUA survey ([mirror](../rua_survey/RUA_Survey.md), synced 2027-01-01, survey rev 203). "Abstract" marks entries whose numbers come from the abstract only. Corrections and additions are welcome by pull request.
+Maintained alongside our Chinese RUA survey ([mirror](../rua_survey/RUA_Survey.md), synced 2027-01-01, survey rev 214). "Abstract" marks entries whose numbers come from the abstract only. Corrections and additions are welcome by pull request.
