@@ -52,7 +52,7 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
 - 把恢复数据当成必需品:去掉它,PodeRUA 的 RoboDojo 从 30.1% 降到 23.8%。
 - 动作原生主干是还没下定论的押注。π1 的消融里,专门训练的主干每小时长程成功 9.8 次,现成 Qwen3-VL 主干 3.4 次;RUA 一侧还没人做过这个对比。
 
-**开放问题:** 文本动作本身有没有好处?同底座、同数据,比较文本动作和连续动作头。→ [Train RUA §2、§4](train_rua/README.md#s2)
+> **开放问题:** 文本动作本身有没有好处?同底座、同数据,比较文本动作和连续动作头。→ [Train RUA §2、§4](train_rua/README.md#s2)
 
 ### 🎯 2. RL 设计
 
@@ -70,7 +70,7 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
 - 把思考额度写进奖励:[PEAR-Go](https://arxiv.org/abs/2612.29072) 每回合生成的 token 少 78%。
 - 在线蒸馏成了 RL 的对手:[Robo-MOPD](https://arxiv.org/abs/2611.30997) 在 LIBERO-10 上比在线 RL 高 13.0 点。
 
-**开放问题:** 留出任务上的泛化。目前只有 PRIME 和 RoMA 做了全留出评测。→ [Train RUA §3](train_rua/README.md#s3)
+> **开放问题:** 留出任务上的泛化。目前只有 PRIME 和 RoMA 做了全留出评测。→ [Train RUA §3](train_rua/README.md#s3)
 
 ### ⚡ 3. 效率
 
@@ -88,7 +88,7 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
   - 少审查:[FastHarness](https://arxiv.org/abs/2610.31427) 每回合 token 从 1.83M 降到 0.93M;
   - 把接触交给策略:[EBench](https://arxiv.org/abs/2610.35832) 每次成功的成本从 16.82 美元降到 4.99 美元。
 
-**开放问题:** 对等的比较。PodeRUA 对 π0.5 只有这一篇论文,对比的 π0.5 还没加速。→ [Deploy RUA §2–4](deploy_rua/README.md#d2)
+> **开放问题:** 对等的比较。PodeRUA 对 π0.5 只有这一篇论文,对比的 π0.5 还没加速。→ [Deploy RUA §2–4](deploy_rua/README.md#d2)
 
 ### 🏗️ 4. 架构
 
@@ -106,7 +106,7 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
 
 **方向:** 先跑程序,失败了才调模型,快控制器始终在线。
 
-**开放问题:** 同一批任务、仿真不暂停,比较全在线 agent、离线程序、失败时唤起 agent 的程序三种做法。→ [Train RUA §5](train_rua/README.md#s5)、[Deploy RUA §5–6](deploy_rua/README.md#d5)
+> **开放问题:** 同一批任务、仿真不暂停,比较全在线 agent、离线程序、失败时唤起 agent 的程序三种做法。→ [Train RUA §5](train_rua/README.md#s5)、[Deploy RUA §5–6](deploy_rua/README.md#d5)
 
 ## 🔄 同步
 
