@@ -1,112 +1,112 @@
 # 🤖 Wow-RUA
 
-**Robot-Use Agents: how they are trained, how they are made fast, and where they are heading.**
+**Robot-Use Agent(RUA):怎么训、怎么提速、往哪里走。**
 
-A Robot-Use Agent (RUA) is a general foundation model that operates a robot itself. At test time the actions come from the model, as text poses, tool calls or code, in a multi-turn loop that reads new observations and execution receipts every turn. It is the third paradigm next to VLAs (a VLM trained on robot data to output actions through an action head or action tokens) and WAMs (video generation models that predict the future together with actions).
+RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身给出,形式是文本位姿、工具调用或代码,在多轮闭环里每轮读新观测和执行回执。它和 VLA(用机器人数据训练、靠动作头或动作 token 出动作的 VLM)、WAM(把未来画面和动作一起预测的视频生成模型)并列,是第三种范式。
 
-This repository follows RUAs along four axes: **training methods, RL design, efficiency, and architecture**. It started as a fork of [awesome-rua-vla-wam](https://github.com/DravenALG/awesome-rua-vla-wam); that list is kept unchanged in [awesome-rua-vla-wam.md](awesome-rua-vla-wam.md).
+这个仓库沿四个轴跟踪 RUA:**训练方法、RL 设计、效率、架构**。仓库 fork 自 [awesome-rua-vla-wam](https://github.com/DravenALG/awesome-rua-vla-wam),原来的列表原样保存在 [awesome-rua-vla-wam.md](awesome-rua-vla-wam.md)。
 
-| Page | What it holds |
+| 页面 | 内容 |
 | --- | --- |
-| 🏋️ [Train RUA](train_rua/README.md) | Training methods, data sources, RL recipes, base models, model-side architecture |
-| ⚡ [Deploy RUA](deploy_rua/README.md) | Latency, faster calls, fewer calls, runtime architecture, real-time tasks |
-| 📖 [RUA 综述](rua_survey/RUA_Survey.md) | Our full survey in Chinese: core works with cards, the archive, claim status, evaluation |
-| 📚 [awesome-rua-vla-wam.md](awesome-rua-vla-wam.md) | The upstream list (RUA, VLA, WAM, policies, datasets, benchmarks), synced from upstream |
+| 🏋️ [Train RUA](train_rua/README.md) | 训练方法、数据来源、RL 配方、底座、模型侧架构 |
+| ⚡ [Deploy RUA](deploy_rua/README.md) | 延迟、单次调用提速、减少调用、运行时架构、实时任务 |
+| 📖 [RUA 综述](rua_survey/RUA_Survey.md) | 完整综述:核心工作卡片、归档、结论状态、评测 |
+| 📚 [awesome-rua-vla-wam.md](awesome-rua-vla-wam.md) | 上游列表(RUA、VLA、WAM、策略、数据集、基准),跟上游同步 |
 
-Numbers are self-reported by each paper unless noted. Status as of 2027-01-01.
+数字除特别说明外都是各论文自报。截至 2027-01-01。
 
-## 📌 Where the field stands
+## 📌 现状
 
-- **Single-step real tasks work; multi-step and dynamic tasks do not.** [PhAIL](https://arxiv.org/abs/2612.16633) measures GPT-6.2 Astra at 81.1% on real-robot tasks drawn from DROID instructions, above every VLA and WAM it tested. On multi-step tasks every system is at or below 37%.
-- **The harness matters as much as the model.** The same GPT-6 Astra goes from 22.48% to 71.74% on RoboDojo with a better harness ([HERON-WorldRUA](https://arxiv.org/abs/2612.29099)); in one harness, moving from GPT-6 to GPT-6.3 Astra goes from 29.6% to 88.9% ([Robo-Pi](https://arxiv.org/abs/2612.38661)). The stronger the model, the smaller the interface gain.
-- **Open post-training is catching up on short real tasks.** [RUA-R1](https://arxiv.org/abs/2612.41437) ties Astra in the same harness on real robots (41/50 vs 40/50), but trails by about 17 points on the same-harness simulation mean, and most high scores come from benchmarks the model was trained on.
-- **In-loop RUAs cannot do dynamic tasks yet.** When the simulator keeps running while the model thinks, GPT-6.2 Astra drops from 9.77% to 1.46% on [RUABench](https://arxiv.org/abs/2612.25287).
+- **真机单步任务已经可用,多步和动态任务还不行。** [PhAIL](https://arxiv.org/abs/2612.16633) 在从 DROID 原句抽取的真机任务上测得 GPT-6.2 Astra 81.1%,高于它测过的所有 VLA 和 WAM;多步任务上所有系统都不超过 37%。
+- **harness 和模型一样重要。** 同一个 GPT-6 Astra 换用更好的 harness,RoboDojo 从 22.48% 到 71.74%([HERON-WorldRUA](https://arxiv.org/abs/2612.29099));同一个 harness 里从 GPT-6 换到 GPT-6.3 Astra,从 29.6% 到 88.9%([Robo-Pi](https://arxiv.org/abs/2612.38661))。模型越强,接口的收益越小。
+- **开源后训练在真机短任务上追上来了。** [RUA-R1](https://arxiv.org/abs/2612.41437) 在同一 harness 下真机打平 Astra(41/50 对 40/50),但同 harness 的仿真均值仍差约 17 点,多数高分来自训练过的基准。
+- **在环 RUA 还做不了动态任务。** 模型思考时仿真不暂停,GPT-6.2 Astra 在 [RUABench](https://arxiv.org/abs/2612.25287) 上从 9.77% 降到 1.46%。
 
-## 🗺️ How the field developed
+## 🗺️ 发展脉络
 
-GPT-6 Astra's release on 2026-09-03 started the field. The topics since then ran harness → controlled studies and post-training → speed → cheaper training, with products and competitions alongside.
+起点是 2026-09-03 GPT-6 Astra 发布。此后的主题依次是 harness → 对照与后训练 → 提速 → 降低训练成本,产品化和竞赛同时进行。
 
-![Timeline: how Robot-Use Agents developed from 2022 to 2026, with the GPT-6 Astra release on 2026-09-03](assets/timeline.svg)
+![发展脉络:2022 到 2026 年 RUA 的各个阶段,2026-09-03 GPT-6 Astra 发布是起点](assets/timeline.svg)
 
-## 🧭 Directions by axis
+## 🧭 四个轴的方向
 
-![How the four axes connect: training gives RL a warm start, RL sets the thinking budget that drives efficiency, and architecture decides whether RL can start and whether demos can come from simulator ground truth](assets/axes.svg)
+![四个轴的关系:训练给 RL 热启动,RL 定下的思考额度决定效率;架构决定 RL 能否起步、示教能否用仿真真值生成](assets/axes.svg)
 
-### 🏋️ 1. Training methods
+### 🏋️ 1. 训练方法
 
-**📍 Where it stands**
+**📍 现状**
 
-- Supervision comes from five sources: distilled frontier or open agents, privileged simulation scripts, agent-synthesized environments, real-robot data, and deliberately generated failure-recovery data.
-- The teacher model is being removed. [Datum](https://arxiv.org/abs/2612.35146) and [PodeRUA](https://arxiv.org/abs/2612.45377) generate demonstrations from simulator ground truth; PodeRUA's 2B model reaches 90.2% on LIBERO without calling a frontier model.
-- Continued pretraining on embodied data adds only about 1.5–3 points so far ([η0](https://arxiv.org/abs/2612.40976), [MidRobo](https://arxiv.org/abs/2612.43021)).
+- 监督有五个来源:蒸馏前沿或开源 agent、仿真特权脚本、agent 合成的环境、真机数据,以及刻意构造的失败恢复数据。
+- 老师模型正在被拿掉。[Datum](https://arxiv.org/abs/2612.35146) 和 [PodeRUA](https://arxiv.org/abs/2612.45377) 用仿真真值生成示教;PodeRUA 的 2B 模型不调前沿模型,LIBERO 就到 90.2%。
+- 具身持续预训练目前只多约 1.5–3 点([η0](https://arxiv.org/abs/2612.40976)、[MidRobo](https://arxiv.org/abs/2612.43021))。
 
-**🔭 Where it is heading**
+**🔭 方向**
 
-- Supervision that scales with simulation rather than with teacher calls or human demos.
-- Recovery data as a first-class ingredient: removing it drops PodeRUA on RoboDojo from 30.1% to 23.8%.
-- Action-native backbones are the open bet. In π1's ablation a purpose-trained backbone reaches 9.8 long-horizon successes per hour against 3.4 for an off-the-shelf Qwen3-VL; no RUA work has repeated that comparison.
+- 让监督量随仿真扩展,而不是随老师调用或人类示教扩展。
+- 把恢复数据当成必需品:去掉它,PodeRUA 的 RoboDojo 从 30.1% 降到 23.8%。
+- 动作原生主干是还没下定论的押注。π1 的消融里,专门训练的主干每小时长程成功 9.8 次,现成 Qwen3-VL 主干 3.4 次;RUA 一侧还没人做过这个对比。
 
-**❓ Open question:** do text actions help by themselves? Compare them with a continuous action head on the same base and the same data. → [Train RUA §2, §4](train_rua/README.md#2-where-the-data-comes-from)
+**❓ 开放问题:** 文本动作本身有没有好处?同底座、同数据,比较文本动作和连续动作头。→ [Train RUA §2、§4](train_rua/README.md#s2)
 
-### 🎯 2. RL design
+### 🎯 2. RL 设计
 
-**📍 Where it stands**
+**📍 现状**
 
-- The recipe has converged: an episode is a multi-turn conversation, advantages are group-relative, all tokens of an episode share one advantage, and groups that all succeed or all fail are dropped.
-- Compute fell from about 50k H100-equivalent hours ([PEAR](https://arxiv.org/abs/2611.18562)) to 3k–11k GPU hours.
-- Pure RL keeps general ability (four cases with no measurable drop); SFT routes lose some (Datum's ERQA 50.0→46.5).
+- 配方已经收敛:一回合是多轮对话,组内算相对优势,整回合的 token 共享同一优势,全成或全败的组丢弃。
+- 算力从约 5 万 H100 等效小时([PEAR](https://arxiv.org/abs/2611.18562))降到 3k–11k GPU 小时。
+- 纯 RL 不掉通用能力(4 例没有可测下降);SFT 路线会掉一些(Datum 的 ERQA 50.0→46.5)。
 
-**🔭 Where it is heading**
+**🔭 方向**
 
-- Cold start through the interface and curricula instead of demos. Direct RL on a 4B model, run the PEAR way, succeeded 4 times in 1,952 attempts; code interfaces, curricula and scripted SFT fix this.
-- Privileged information only in the reward (Robota-PD's teacher, CaPtain's physics critic, Neso's progress), never needed at test time.
-- Fewer wasted rollouts: [GoodRUA](https://arxiv.org/abs/2612.44628) raises informative groups from 17.9% to 51.0%.
-- Thinking budgets in the reward: [PEAR-Go](https://arxiv.org/abs/2612.29072) generates 78% fewer tokens per episode.
-- On-policy distillation as a competitor to RL: [Robo-MOPD](https://arxiv.org/abs/2611.30997) beats online RL by 13.0 points on LIBERO-10.
+- 用接口和课程解决冷启动,不靠示教。照 PEAR 的做法直接对 4B 模型做 RL,1,952 次尝试只成功 4 次;代码接口、课程和脚本示教 SFT 能解决。
+- 特权信息只进奖励(Robota-PD 的老师、CaPtain 的物理 critic、Neso 的进度),测试时都不需要。
+- 少浪费 rollout:[GoodRUA](https://arxiv.org/abs/2612.44628) 把有信息的组从 17.9% 提到 51.0%。
+- 把思考额度写进奖励:[PEAR-Go](https://arxiv.org/abs/2612.29072) 每回合生成的 token 少 78%。
+- 在线蒸馏成了 RL 的对手:[Robo-MOPD](https://arxiv.org/abs/2611.30997) 在 LIBERO-10 上比在线 RL 高 13.0 点。
 
-**❓ Open question:** generalization to held-out tasks. Only PRIME and RoMA evaluate fully held out. → [Train RUA §3](train_rua/README.md#3-rl-design)
+**❓ 开放问题:** 留出任务上的泛化。目前只有 PRIME 和 RoMA 做了全留出评测。→ [Train RUA §3](train_rua/README.md#s3)
 
-### ⚡ 3. Efficiency
+### ⚡ 3. 效率
 
-**📍 Where it stands**
+**📍 现状**
 
-- Frontier models take 5–45 s per call; trained open RUAs take 0.09–1 s per step; π0.5 at 60 Hz takes 9.64 ms per call.
-- Counted per episode, the 2B PodeRUA already spends less model time than an unaccelerated π0.5 (0.6 vs 4.1 s).
+- 前沿模型每次调用 5–45 秒;训练过的开源 RUA 每步 0.09–1 秒;60 Hz 版 π0.5 每次调用 9.64 ms。
+- 按一回合的模型总时间算,2B 的 PodeRUA 已经少于未加速的 π0.5(0.6 对 4.1 秒)。
 
-**🔭 Where it is heading**
+**🔭 方向**
 
-- Shorter or no reasoning: about 3.23k thinking tokens per decision in PEAR, a median of 454 in FlashRobo, none in Lento and JevBot.
-- LLM serving techniques applied to robots. PodeRUA cuts a turn from 1.17 to 0.22 s with a pruned output vocabulary, 8-bit weights and template speculative decoding. [Guava](https://arxiv.org/abs/2606.18363)'s distilled 4B takes 0.587 s per call against 4.168 s for its API teacher.
-- Fewer calls per episode:
-  - action chunks: [GPT-Policy](https://arxiv.org/abs/2609.19138) needs 43.5 decisions per episode instead of 81.4;
-  - less frequent review: [FastHarness](https://arxiv.org/abs/2610.31427) cuts tokens per episode from 1.83M to 0.93M;
-  - delegating contact to a policy: [EBench](https://arxiv.org/abs/2610.35832) cuts cost per success from USD 16.82 to 4.99.
+- 推理越来越短,甚至不推理:PEAR 每次决策约 3.23k 思考 token,FlashRobo 中位数 454,Lento 和 JevBot 不写。
+- 把 LLM 推理服务的手段搬到机器人上。PodeRUA 裁掉输出层用不到的行、用 8 位权重、按代码模板做投机解码,每轮从 1.17 秒降到 0.22 秒。[Guava](https://arxiv.org/abs/2606.18363) 蒸馏出的 4B 每次调用 0.587 秒,走 API 的老师要 4.168 秒。
+- 一回合少调几次:
+  - 动作分块:[GPT-Policy](https://arxiv.org/abs/2609.19138) 每回合决策从 81.4 次降到 43.5 次;
+  - 少审查:[FastHarness](https://arxiv.org/abs/2610.31427) 每回合 token 从 1.83M 降到 0.93M;
+  - 把接触交给策略:[EBench](https://arxiv.org/abs/2610.35832) 每次成功的成本从 16.82 美元降到 4.99 美元。
 
-**❓ Open question:** matched comparisons. PodeRUA vs π0.5 rests on one paper and an unaccelerated baseline. → [Deploy RUA §2–4](deploy_rua/README.md#2-latency-at-a-glance)
+**❓ 开放问题:** 对等的比较。PodeRUA 对 π0.5 只有这一篇论文,对比的 π0.5 还没加速。→ [Deploy RUA §2–4](deploy_rua/README.md#d2)
 
-### 🏗️ 4. Architecture
+### 🏗️ 4. 架构
 
-**🧠 Model side**
+**🧠 模型侧**
 
-- The action form decides whether training starts at all. With the same base, PRIME gets 1.6% with poses and 19.0% with code.
-- Let the harness do geometry. PodeRUA's model outputs only 2D points and 3D offsets; without the offsets, RoboDojo drops from 30.1% to 11.6%.
-- The boundary with VLAs is blurring. [Ora](https://arxiv.org/abs/2612.49210) keeps multi-turn text reasoning but emits learned action tokens, at 58.1 ms per step. Reserved tokens ([Unified-RUA](https://arxiv.org/abs/2612.16356)) and classification heads ([JevBot](https://arxiv.org/abs/2612.38446)) sit in between.
+- 动作形式决定训练能不能起步。同一底座,PRIME 用位姿只有 1.6%,用代码 19.0%。
+- 把几何交给 harness。PodeRUA 的模型只出 2D 点和 3D 偏移;去掉偏移,RoboDojo 从 30.1% 降到 11.6%。
+- 和 VLA 的边界在变模糊。[Ora](https://arxiv.org/abs/2612.49210) 保留多轮文本推理,但输出学出来的动作 token,每步 58.1 ms;保留 token([Unified-RUA](https://arxiv.org/abs/2612.16356))和分类头([JevBot](https://arxiv.org/abs/2612.38446))介于两者之间。
 
-**⚙️ Runtime side**
+**⚙️ 运行时**
 
-- Overlap thinking with acting. [AsyncRUA](https://arxiv.org/abs/2612.35234) cuts each idle gap from 170.5 to 8.0 ms. [ACAP](https://arxiv.org/abs/2611.31205) splits one robot into asynchronous coding agents and cuts real-robot time by 28.2%.
-- Keep the fast loops below the model. [ForceHarness](https://arxiv.org/abs/2611.21099) runs force control at 1 kHz under a frozen Astra, which goes from 2/60 to 54/60 on six real force tasks. [LiveRUA](https://arxiv.org/abs/2612.34811) brakes 156.8 ms after a trigger.
-- Move the agent out of the fast loop. [TSAF](https://arxiv.org/abs/2612.32909) distills the agent into a visuomotor policy that scores 75% / 65% / 45% on three real dynamic tasks; the same agent in direct control scores 0%.
+- 让思考和动作重叠。[AsyncRUA](https://arxiv.org/abs/2612.35234) 把每次衔接的空等从 170.5 ms 压到 8.0 ms;[ACAP](https://arxiv.org/abs/2611.31205) 把一台机器人拆成多个异步编码 agent,真机用时少 28.2%。
+- 把快环路放在模型下面。[ForceHarness](https://arxiv.org/abs/2611.21099) 在冻结的 Astra 下面跑 1 kHz 力控,6 个真机力控任务从 2/60 到 54/60;[LiveRUA](https://arxiv.org/abs/2612.34811) 触发后 156.8 ms 刹停。
+- 把 agent 移出快环路。[TSAF](https://arxiv.org/abs/2612.32909) 把 agent 蒸馏成视觉运动策略,3 个真机动态任务 75% / 65% / 45%;同一个 agent 直接控制是 0%。
 
-**🔭 Where it is heading:** run programs first and call the model only when they fail, with a fast controller always online.
+**🔭 方向:** 先跑程序,失败了才调模型,快控制器始终在线。
 
-**❓ Open question:** on the same tasks, with the simulator not paused, compare a fully online agent, offline programs, and programs that call the agent on failure. → [Train RUA §5](train_rua/README.md#5-model-side-architecture), [Deploy RUA §5–6](deploy_rua/README.md#5-runtime-architecture)
+**❓ 开放问题:** 同一批任务、仿真不暂停,比较全在线 agent、离线程序、失败时唤起 agent 的程序三种做法。→ [Train RUA §5](train_rua/README.md#s5)、[Deploy RUA §5–6](deploy_rua/README.md#d5)
 
-## 🔄 Keeping in sync
+## 🔄 同步
 
-📖 **Survey.** The online survey is the source. `rua_survey/RUA_Survey.md` is re-exported with the script in `rua_survey/sync/`; see [its README](rua_survey/sync/README.md). Train RUA follows survey section 4.1 and Deploy RUA follows section 4.3.
+📖 **综述。** 线上综述是源头。`rua_survey/RUA_Survey.md` 用 `rua_survey/sync/` 里的脚本重新导出,步骤见[同步说明](rua_survey/sync/README.md)。Train RUA 跟随综述 4.1,Deploy RUA 跟随 4.3。
 
-📚 **Upstream.** `awesome-rua-vla-wam.md` is a verbatim copy of the upstream README. To sync, overwrite it with the latest upstream README; never merge upstream into this README.
+📚 **上游。** `awesome-rua-vla-wam.md` 是上游 README 的逐字拷贝。同步时用上游最新的 README 覆盖它,不要把上游 merge 进这个 README。
 
 ```bash
 git fetch https://github.com/DravenALG/awesome-rua-vla-wam main
@@ -116,8 +116,10 @@ git fetch https://github.com/DravenALG/awesome-rua-vla-wam main
 git show FETCH_HEAD:README.md > awesome-rua-vla-wam.md
 ```
 
-Then check the new RUA entries against the survey and add the missing ones there.
+然后把上游新增的 RUA 条目和综述对一遍,漏收的补进综述。
 
-## 🙏 Acknowledgements
+📐 **图。** 四张图由 `assets/make_figures.py` 生成,改数据后重跑 `python3 assets/make_figures.py`。
 
-Built on [awesome-rua-vla-wam](https://github.com/DravenALG/awesome-rua-vla-wam) and its contributors. The directions and numbers here come from our survey.
+## 🙏 致谢
+
+基于 [awesome-rua-vla-wam](https://github.com/DravenALG/awesome-rua-vla-wam) 及其贡献者。这里的方向判断和数字都来自我们的综述。

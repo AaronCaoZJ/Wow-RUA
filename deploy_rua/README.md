@@ -1,152 +1,168 @@
-# ⚡ Deploy RUA: Efficiency Design and Runtime Architecture
+# ⚡ Deploy RUA:效率设计与运行时架构
 
-How Robot-Use Agents (RUAs) are made fast enough to run on robots: how long one model call takes, how many calls an episode needs, and how the runtime is arranged so the robot does not wait for the model. Training methods and model-side architecture are in [Train RUA](../train_rua/README.md).
+RUA 怎么快到能在机器人上跑:一次模型调用要多久,一回合要调几次,运行时怎么安排才不让机器人等模型。训练方法和模型侧架构见 [Train RUA](../train_rua/README.md)。
 
-Speed depends on two things: how fast one call is, and how many calls an episode makes. Small open models are now at 0.1–1 s per call, and the 2B PodeRUA already spends less model time per episode than an unaccelerated π0.5 (0.6 vs 4.1 s). Engineering has cut the robot's idle gaps and the response to interruptions to around a hundred milliseconds. Frontier models still take 5–45 s per call, some over 2 minutes. When the simulator is not paused, in-loop RUAs score close to zero on dynamic tasks; every approach that handles dynamic tasks moves the agent out of the fast loop.
+速度取决于两件事:单次调用多快,一回合调几次。开源小模型单次调用已到 0.1–1 秒;按一回合的模型总时间算,2B 的 PodeRUA 已少于未加速的 π0.5(0.6 对 4.1 秒)。工程手段已把机器人的空等和被打断后的响应压到百毫秒级。但前沿模型每次调用多在 5–45 秒,慢的超过 2 分钟。不暂停仿真时,在环 RUA 做动态任务接近 0;能做动态任务的方案,都把 agent 移出了快环路。
 
-All numbers are self-reported by each paper unless stated otherwise; hardware and measurement differ, so compare orders of magnitude. Dates are the first arXiv version in 2026.
+数字除特别说明外都是各论文自报;硬件和口径不同,只比数量级。日期是 2026 年 arXiv 首版日期。
 
-**Contents**
+**目录**
 
-1. ⏱️ [Four ways to measure latency](#1-four-ways-to-measure-latency)
-2. 📊 [Latency at a glance](#2-latency-at-a-glance)
-3. 🏎️ [Faster single calls](#3-faster-single-calls)
-4. 🔁 [Fewer calls per episode](#4-fewer-calls-per-episode)
-5. ⚙️ [Runtime architecture](#5-runtime-architecture)
-6. 🏃 [Real-time and dynamic tasks](#6-real-time-and-dynamic-tasks)
-7. ✅ [Status of claims](#7-status-of-claims)
-8. ❓ [Open questions and experiments worth running](#8-open-questions-and-experiments-worth-running)
+1. ⏱️ [延迟的四种口径](#d1)
+2. 📊 [延迟一览](#d2)
+3. 🏎️ [让单次调用更快](#d3)
+4. 🔁 [让一回合少调几次](#d4)
+5. ⚙️ [运行时架构](#d5)
+6. 🏃 [实时与动态任务](#d6)
+7. ✅ [结论状态](#d7)
+8. ❓ [开放问题与值得做的实验](#d8)
 
-How the runtime is split: a slow agent loop makes decisions, fast loops below it execute and watch, and some systems move the agent out of the loop entirely.
+运行时怎么分层:慢的 agent 环路做决策,下面的快环路执行和监视,有的系统干脆把 agent 移出环路。
 
-![Runtime: the slow agent loop, the fast control and monitor loops below it, and the offline path where the agent writes programs or trains policies](../assets/runtime.svg)
+![运行时:慢的 agent 环路,下面的快控制环路和监视环路,以及 agent 离线写程序或训策略的路径](../assets/runtime.svg)
 
-## 1. Four ways to measure latency
+<a name="d1"></a>
 
-Papers report four different quantities, and they cannot be compared with each other:
+## 1. 延迟的四种口径
 
-| Metric | What it counts | Example |
+各论文报的是四种不同的量,互相不能直接比:
+
+| 口径 | 算的是什么 | 例子 |
 | --- | --- | --- |
-| Inference time per call | One forward generation, model only | [SPAR](https://arxiv.org/abs/2612.22941): 92 ms per step in simulation |
-| Trigger to command | From an event (a new frame, an interruption) to the command leaving the agent | [LiveRUA](https://arxiv.org/abs/2612.34811): 156.8 ms from trigger to brake |
-| Monitoring frequency | How often a watcher looks at the scene | [OmniRUA](https://arxiv.org/abs/2612.45239): monitor at 27–35 Hz |
-| Episode wall clock | Whole episode, including robot motion and waiting | [RUA-R1](https://arxiv.org/abs/2612.41437): timed real tasks 64.9 s on average, Astra 232.0 s |
+| 单次推理时间 | 一次前向生成,只算模型 | [SPAR](https://arxiv.org/abs/2612.22941):仿真每步 92 ms |
+| 触发到发出指令 | 从一个事件(新帧、打断)到指令离开 agent | [LiveRUA](https://arxiv.org/abs/2612.34811):从触发到刹车 156.8 ms |
+| 监视频率 | 监视器多久看一次场景 | [OmniRUA](https://arxiv.org/abs/2612.45239):监视 27–35 Hz |
+| 整回合墙钟 | 整个回合,含机械臂运动和等待 | [RUA-R1](https://arxiv.org/abs/2612.41437):真机计时任务平均 64.9 秒,Astra 232.0 秒 |
 
-SPAR shows why the first is not enough: 92 ms per step, but after each waypoint it waits for the controller to arrive; on the real robot a step takes 268–349 ms.
+SPAR 说明了只看第一种为什么不够:每步 92 ms,但每个路点后都要等控制器到位;真机上一步要 268–349 ms。
 
-## 2. Latency at a glance
+<a name="d2"></a>
 
-Per-step latency, fastest last. Frontier models, Cosmos3-Nano and π0.5 were measured by [Astranomy](https://research.nvidia.com/labs/srl/projects/astranomy/); the rest are self-reported.
+## 2. 延迟一览
 
-| System | Kind | Per step | Measurement |
+单步延迟,从慢到快。前沿模型、Cosmos3-Nano 和 π0.5 由 [Astranomy](https://research.nvidia.com/labs/srl/projects/astranomy/) 实测,其余为作者自报。
+
+| 系统 | 类别 | 单步延迟 | 口径 |
 | --- | --- | --- | --- |
-| GPT-6 Astra, direct control | Frozen frontier model | 18.56 s | Per inference call, Astranomy on RoboLab-120 |
-| GPT-6 Astra + Codex | Frozen frontier model | 13.37 s | Per inference call, Astranomy |
-| [PyRUA-Coder](https://arxiv.org/abs/2612.17172) 27B | Trained open RUA | ~1 s | Per turn, self-reported |
-| [Lento 1.0](https://arxiv.org/abs/2612.18627) 27B | Trained open RUA | 0.89 s | Real robot end to end, excluding network |
-| [CaPtain](https://arxiv.org/abs/2610.40799) 4B | Trained open RUA | 0.76 s | Per turn, two consumer GPUs, 4-bit quantization |
-| Cosmos3-Nano | Robot foundation model (WAM) | 0.714 s | Per call, Astranomy |
-| [Guava](https://arxiv.org/abs/2606.18363) 4B | Trained open RUA | 0.587 s | Per call, one RTX 5090; the GPT-5.4 teacher over API takes 4.168 s |
-| [PodeRUA](https://arxiv.org/abs/2612.45377) 2B | Trained open RUA | 0.22 s | Per turn, one A6000; pruned vocabulary, 8-bit weights, template speculative decoding (1.17 s without) |
-| [Unified-RUA](https://arxiv.org/abs/2612.16356) 4B | Trained open RUA | 0.204 s | Mean per segment; median 95 ms on turns that output actions directly |
-| [SPAR](https://arxiv.org/abs/2612.22941) 9B | Trained open RUA | 92 ms | Simulation, two cameras, one RTX 5090D |
-| [Ora](https://arxiv.org/abs/2612.49210) 9B | Robot foundation model (VLA) | 58.1 ms | Median per action step, B200 FP4 |
-| [π0.5](https://arxiv.org/abs/2504.16054) | Robot foundation model (VLA) | 47 ms | Per call, Astranomy |
-| [π0.5 60 Hz](https://arxiv.org/abs/2612.42549) | Robot foundation model (VLA) | 9.64 ms | Per call P50, RTX 5090 |
+| GPT-6 Astra 直接控制 | 冻结前沿模型 | 18.56 秒 | 每次推理调用,Astranomy 在 RoboLab-120 上测 |
+| GPT-6 Astra 加 Codex | 冻结前沿模型 | 13.37 秒 | 每次推理调用,Astranomy 测 |
+| [PyRUA-Coder](https://arxiv.org/abs/2612.17172) 27B | 训练过的开源 RUA | 约 1 秒 | 每轮,作者自报 |
+| [Lento 1.0](https://arxiv.org/abs/2612.18627) 27B | 训练过的开源 RUA | 0.89 秒 | 真机端到端,不含网络 |
+| [CaPtain](https://arxiv.org/abs/2610.40799) 4B | 训练过的开源 RUA | 0.76 秒 | 每轮,两张消费级显卡,4 比特量化 |
+| Cosmos3-Nano | 机器人基础模型(WAM) | 0.714 秒 | 每次调用,Astranomy 测 |
+| [Guava](https://arxiv.org/abs/2606.18363) 4B | 训练过的开源 RUA | 0.587 秒 | 每次调用,单张 RTX 5090;老师 GPT-5.4 走 API 要 4.168 秒 |
+| [PodeRUA](https://arxiv.org/abs/2612.45377) 2B | 训练过的开源 RUA | 0.22 秒 | 每轮,单张 A6000;裁词表、8 位权重、模板投机解码,未加速时 1.17 秒 |
+| [Unified-RUA](https://arxiv.org/abs/2612.16356) 4B | 训练过的开源 RUA | 0.204 秒 | 每段平均;直接出动作的轮次中位 95 ms |
+| [SPAR](https://arxiv.org/abs/2612.22941) 9B | 训练过的开源 RUA | 92 ms | 仿真两路相机,单张 RTX 5090D |
+| [Ora](https://arxiv.org/abs/2612.49210) 9B | 机器人基础模型(VLA) | 58.1 ms | 单步动作延迟中位数,B200 FP4 |
+| [π0.5](https://arxiv.org/abs/2504.16054) | 机器人基础模型(VLA) | 47 ms | 每次调用,Astranomy 测 |
+| [π0.5 60 Hz 版](https://arxiv.org/abs/2612.42549) | 机器人基础模型(VLA) | 9.64 ms | 每次调用 P50,RTX 5090 |
 
-Trained open RUAs are at 0.09–1 s per step, one to two orders of magnitude behind the accelerated π0.5. Ora, the closest VLA to an RUA (text reasoning and learned action tokens in one stream), sits in between at 58 ms.
+训练过的开源 RUA 每步 0.09–1 秒,和加速后的 π0.5 差一到两个数量级。Ora 是离 RUA 最近的 VLA(文本推理和学到的动作 token 在同一条流里),58 ms 正好落在中间。
 
-## 3. Faster single calls
+<a name="d3"></a>
 
-- **Shorter reasoning.** PEAR uses about 3.23k thinking tokens per decision → [FlashRobo](https://arxiv.org/abs/2612.36461) median 454 → [Fast-RUA](https://arxiv.org/abs/2612.06021) 100–300 tokens per response → Lento writes no explicit chain of thought → [JevBot](https://arxiv.org/abs/2612.38446) generates no tokens. How these are trained is in [Train RUA §5](../train_rua/README.md#5-model-side-architecture).
-- **Thinking on demand.** Unified-RUA skips thinking on 88% of turns; [η0-RL](https://arxiv.org/abs/2612.45317) trains low / medium / xhigh reasoning-effort groups; [PEAR-Go](https://arxiv.org/abs/2612.29072) sets a thinking budget per turn.
-- **Decoding acceleration.** PodeRUA cuts each turn on one A6000 from 1.17 s to 0.22 s while LIBERO-PRO success stays at 58.3–58.6%, in three steps:
-  1. Keep only the 32,842 output rows used in training (of 248,320): 0.96 s.
-  2. 8-bit weights: 0.66 s.
-  3. Draft on CPU from code-template rules and an n-gram table of the training data, then verify by speculative decoding: 0.22 s. Each forward pass confirms 8.6 tokens on average; the model itself writes only 12% of the tokens, mostly coordinate digits.
-- **Quantization.** CaPtain runs 4-bit on two consumer GPUs at 0.76 s per turn. Ora on an RTX PRO 6000 goes from 145.7 ms (BF16) to 107.9 ms (NVFP4); BF16 vs FP8 costs 72.6% vs 69.0% in its simulation suite.
-- **Speculative decoding with a draft model.** Ora uses a six-layer, ~1.5B DFlash2 drafter; text throughput on H200 FP8 rises from 192 to 775 tok/s. Served with SGLang (TensorRT on the robots): 58.1 ms per step on B200 FP4, 80.5 ms on H200 FP8.
-- **Distill to a local model.** Guava's 4B student takes 0.587 s per call on one RTX 5090 against 4.168 s for its GPT-5.4 teacher over API. Calls per episode stay similar (9.60 vs 10.10), so request time per episode falls from 42.10 to 5.64 s, with 66.7% fewer generated tokens.
-- **Prune what the robot does not use.** [WoI-RUA](https://arxiv.org/abs/2612.51082) records which MoE experts fire while a frozen model writes robot code, and deletes the rare ones without retraining. DeepSeek V4.1 Flash without two thirds of its experts goes 57.6%→56.0% on 500 RoboTwin episodes and from 140 to 51 GB of GPU memory (weights only). On an RTX PRO 6000 it runs at 86.9 tokens/s and 181 s per episode, against 24.2 tokens/s and 662 s with layer offloading; on an RTX 5090 with an expert cache, 59.9 tokens/s and 274 s. Expert selection and testing use the same 50 tasks with different seeds.
-- **Dedicated hardware.** [RUAcc-3D](https://arxiv.org/abs/2612.11103) uses a dedicated chip: about 160 minutes per success → under 3 minutes (the chip is an architectural simulation).
+## 3. 让单次调用更快
 
-## 4. Fewer calls per episode
+- **推理更短。** PEAR 每次决策约 3.23k 思考 token → [FlashRobo](https://arxiv.org/abs/2612.36461) 中位数 454 → [Fast-RUA](https://arxiv.org/abs/2612.06021) 每次响应 100–300 token → Lento 不写显式思维链 → [JevBot](https://arxiv.org/abs/2612.38446) 不生成 token。这些是怎么训出来的,见 [Train RUA §5](../train_rua/README.md#s5)。
+- **按需思考。** Unified-RUA 88% 的轮次不思考;[η0-RL](https://arxiv.org/abs/2612.45317) 按 low / medium / xhigh 三档推理强度分组训练;[PEAR-Go](https://arxiv.org/abs/2612.29072) 给每轮设思考额度。
+- **解码加速。** PodeRUA 在单张 A6000 上把每轮从 1.17 秒压到 0.22 秒,LIBERO-PRO 成功率保持在 58.3–58.6%,分三步:
+  1. 输出层只留训练用到的 32,842 行(原 248,320 行):0.96 秒。
+  2. 8 位权重:0.66 秒。
+  3. 用代码模板规则和训练数据的 n-gram 表在 CPU 上起草,再做投机解码验证:0.22 秒。每次前向平均确认 8.6 个 token,模型自己写的只占 12%,主要是坐标数字。
+- **量化。** CaPtain 用 4 比特量化,两张消费级显卡每轮 0.76 秒。Ora 在 RTX PRO 6000 上从 BF16 的 145.7 ms 降到 NVFP4 的 107.9 ms;BF16 和 FP8 在它的仿真套件上分别是 72.6% 和 69.0%。
+- **用草稿模型做投机解码。** Ora 用六层、约 1.5B 的 DFlash2 草稿模型,H200 FP8 上文本吞吐从 192 提到 775 tok/s。用 SGLang 服务(真机上用 TensorRT):B200 FP4 每步 58.1 ms,H200 FP8 80.5 ms。
+- **蒸馏到本地。** Guava 的 4B 学生在单张 RTX 5090 上每次调用 0.587 秒,老师 GPT-5.4 走 API 要 4.168 秒。每回合调用次数相近(9.60 对 10.10),所以每回合请求时间从 42.10 秒降到 5.64 秒,生成的 token 少 66.7%。
+- **删掉机器人用不到的部分。** [WoI-RUA](https://arxiv.org/abs/2612.51082) 记录冻结模型写机器人代码时选中了哪些 MoE 专家,不重训,直接删掉少用的。DeepSeek V4.1 Flash 删掉 2/3 专家后,RoboTwin 500 回合 57.6%→56.0%,GPU 显存从 140 GB 降到 51 GB(只算权重)。RTX PRO 6000 上每秒 86.9 token、每回合 181 秒,按层卸载时每秒 24.2 token、662 秒;RTX 5090 加专家缓存时每秒 59.9 token、274 秒。选专家和测试用的是同一批 50 个任务,只换了种子。
+- **专用硬件。** [RUAcc-3D](https://arxiv.org/abs/2612.11103) 用专用芯片,每次成功从约 160 分钟降到不到 3 分钟(芯片是架构仿真)。
 
-Model time per episode = time per call × calls per episode.
+<a name="d4"></a>
 
-- **Per-episode model time.** A successful PodeRUA episode makes about 3 calls, 0.6 s of model time in total. On the same A6000, π0.5 takes 0.155 s per call and 26.7 calls, 4.1 s in total; [Fast-WAM](https://arxiv.org/abs/2603.16666) 2.1 s. This counts model time only, not arm motion. The π0.5 in this comparison is not accelerated: at the 60 Hz version's 9.64 ms per call, 26.7 calls would be about 0.26 s (different GPU, order of magnitude only).
-- **Several actions per turn.** RUA-R1 allows up to 4 actions per turn, 5.5 points above one action per turn on LIBERO-PRO. FlashRobo states that "one decision outputs one pose", so its inference rate and control rate are still tied. [EVA](https://arxiv.org/abs/2612.09399) outputs several waypoints per turn: 69→82%.
-- **Let the program correct itself between calls.** In [Robo-Pi](https://arxiv.org/abs/2612.38661), programs that correct themselves between calls give Astra 40.1% more action sequences with 7.4% fewer calls. [PyRUA-Lean](https://arxiv.org/abs/2610.01939) checks and retries inside a unit: +8.6 points with 65% fewer input tokens. [RUIBench](https://arxiv.org/abs/2611.31115): the program form leads by 23 points in simulation but falls behind on the real robot.
-- **Chunk the actions.** [GPT-Policy](https://arxiv.org/abs/2609.19138): with action chunks, 70% success, 43.5 decisions and 9.40 min per episode; without, 30%, 81.4 decisions, 16.69 min. [Embo-Harness](https://arxiv.org/abs/2611.31201): adding a short action-sequence tool lifts success 83.3→90.0% and cuts harness time 14.6→10.5 min.
-- **Review less often.** [FastHarness](https://arxiv.org/abs/2610.31427) uses stage memory across episodes to decide when Astra reviews a frozen π0.5: tokens per episode 1.83M→0.93M, episode time 85.5→52.0 min (simulation, 4 RoboDojo tasks). [SenseNova-RoboRSI](https://arxiv.org/abs/2610.22471) reviews every 4 steps instead of every step: −63.5% tokens, success 23.61→25.83%. [TaskJev](https://arxiv.org/abs/2612.50648) replaces periodic VLM polling with a trained streaming verifier whose scoring latency stays nearly flat as history grows (abstract).
-- **Hand the action to a policy.** In [EBench](https://arxiv.org/abs/2610.35832), Astra delegating to π0.5 drops calls per episode from 42.6 to 23.7 and cost per success from USD 16.82 to 4.99, while success rises 46.7%→53.0%. [Spotter](https://arxiv.org/abs/2609.36808) inverts the roles: the VLA leads and the VLM is called only on errors, screened by a local Qwen judge (−37% judge calls, −66% tokens, −2.0 points); successful episodes take 72 s vs 155 s for a VLM-led design at the same 56% success.
-- **Split thinking from acting.** [Neso-Flash](https://arxiv.org/abs/2612.49170): a Thinker spawns a non-thinking Actor inside one model; on LIBERO it executes 0.641 vs 0.154 actions per second, uses 164.86 vs 789.64 tokens per action, and finishes successful episodes in 147.8 vs 321.9 s excluding simulation. [Second Nature](https://arxiv.org/abs/2612.47702): a LoRA habit mode acts without reasoning and falls back to thinking on failure signs; per turn 13.6→1.1 s, median episode 162.9→10.8 s, real-robot latency per turn 25.1→5.3 s.
-- **Route thinking and calls.** [Unified-RUA](https://arxiv.org/abs/2612.16356): removing the thinking router costs only 0.6 points. [E5prit](https://arxiv.org/abs/2612.43366): after offline evolution, only 1.8% of episodes call the LLM. [Kairos 3.2](https://arxiv.org/abs/2612.00978): an agent-steerable WAM needs 1.09 agent calls per episode. [LazyRUA](https://arxiv.org/abs/2612.42814) distills the planner into a 146k-parameter continuation controller: planner calls −26.3%.
-- **The cost of calling less.** [ReCaP](https://arxiv.org/abs/2612.17848): 62% when calling on demand, 83% when the same model is called every step.
-- **Context budget.** [SKIM](https://arxiv.org/abs/2612.39037) selects records by channel: LIBERO-10 tokens −53.0%. [InfiniRUA](https://arxiv.org/abs/2612.32891) compresses history asynchronously in the background over a 10-hour session: 7.40 tasks per hour, flat history 8.30; hierarchical history 56/80 vs flat 49/80 (p = 0.21).
+## 4. 让一回合少调几次
 
-## 5. Runtime architecture
+每回合模型时间 = 单次调用时间 × 每回合调用次数。
 
-### Overlap thinking and acting
+- **每回合模型时间。** PodeRUA 一个成功回合约调用 3 次,模型时间共 0.6 秒。同一张 A6000 上,π0.5 每次 0.155 秒、调 26.7 次,共 4.1 秒;[Fast-WAM](https://arxiv.org/abs/2603.16666) 2.1 秒。这只算模型时间,不含机械臂执行。对比的 π0.5 没有加速:按 60 Hz 版每次 9.64 ms 粗算,26.7 次约 0.26 秒(GPU 不同,只看数量级)。
+- **一轮多个动作。** RUA-R1 每轮最多 4 个动作,LIBERO-PRO 比每轮单动作高 5.5 点。FlashRobo 自述「一次决策只出一个位姿」,推理频率和控制频率仍然绑在一起。[EVA](https://arxiv.org/abs/2612.09399) 每轮出多个路点:69→82%。
+- **让程序在两次调用之间自己纠错。** [Robo-Pi](https://arxiv.org/abs/2612.38661) 里,能在调用之间自己纠错的程序让 Astra 的动作序列多 40.1%,调用少 7.4%。[PyRUA-Lean](https://arxiv.org/abs/2610.01939) 在单元内检查重试:+8.6 点,输入 token −65%。[RUIBench](https://arxiv.org/abs/2611.31115):程序形式在仿真里领先 23 点,真机上反而落后。
+- **动作分块。** [GPT-Policy](https://arxiv.org/abs/2609.19138):有动作分块时成功率 70%、每回合 43.5 次决策、9.40 分钟;没有分块时 30%、81.4 次、16.69 分钟。[Embo-Harness](https://arxiv.org/abs/2611.31201):加上短动作序列工具,成功率 83.3→90.0%,harness 用时 14.6→10.5 分钟。
+- **少审查。** [FastHarness](https://arxiv.org/abs/2610.31427) 用跨回合的阶段记忆决定 Astra 何时审查冻结的 π0.5:每回合 token 1.83M→0.93M,回合用时 85.5→52.0 分钟(仿真,RoboDojo 4 个任务)。[SenseNova-RoboRSI](https://arxiv.org/abs/2610.22471) 从逐步审阅改成每 4 步一次:token −63.5%,成功率 23.61→25.83%。[TaskJev](https://arxiv.org/abs/2612.50648) 用训出来的流式 verifier 取代周期性 VLM 查询,历史变长时打分延迟基本不变(摘要)。
+- **把动作交给策略。** [EBench](https://arxiv.org/abs/2610.35832) 里,Astra 把动作交给 π0.5 后,每回合调用从 42.6 次降到 23.7 次,每次成功的成本从 16.82 美元降到 4.99 美元,成功率 46.7%→53.0%。[Spotter](https://arxiv.org/abs/2609.36808) 把角色反过来:VLA 主导,VLM 只在出错时被调用,先由本地 Qwen 判官筛查(判官调用 −37%,token −66%,成功率 −2.0 点);同为 56% 成功率时,成功回合用 72 秒,VLM 主导的方案要 155 秒。
+- **把思考和执行分开。** [Neso-Flash](https://arxiv.org/abs/2612.49170):同一模型里 Thinker 派生不思考的 Actor;LIBERO 上每秒执行 0.641 个动作,原来 0.154 个;每个动作 164.86 个 token,原来 789.64 个;成功回合去掉仿真时间后 147.8 秒,原来 321.9 秒。[Second Nature](https://arxiv.org/abs/2612.47702):LoRA 习惯模式不推理直接出动作,发现失败迹象时切回思考;每轮 13.6→1.1 秒,回合中位用时 162.9→10.8 秒,真机每轮延迟 25.1→5.3 秒。
+- **路由思考和调用。** [Unified-RUA](https://arxiv.org/abs/2612.16356):去掉思考路由只降 0.6 点。[E5prit](https://arxiv.org/abs/2612.43366):离线演化后,只有 1.8% 的回合调 LLM。[Kairos 3.2](https://arxiv.org/abs/2612.00978):可被 agent 引导的 WAM,每回合只要 1.09 次 agent 调用。[LazyRUA](https://arxiv.org/abs/2612.42814) 把规划器蒸馏进 14.6 万参数的续接控制器:规划调用 −26.3%。
+- **少调用的代价。** [ReCaP](https://arxiv.org/abs/2612.17848):按需调用时 62%,同一模型每步都调时 83%。
+- **上下文预算。** [SKIM](https://arxiv.org/abs/2612.39037) 按通道挑记录:LIBERO-10 token −53.0%。[InfiniRUA](https://arxiv.org/abs/2612.32891) 在后台异步压缩历史,10 小时会话吞吐每小时 7.40 个任务,扁平历史 8.30;分层历史 56/80,扁平历史 49/80(p = 0.21)。
 
-- [AsyncRUA](https://arxiv.org/abs/2612.35234) predicts the next instruction speculatively while the current one executes: idle gap per handoff 170.5 → 8.0 ms, episodes 1.28–1.45× faster, success unchanged (frozen SPAR-9B, simulation).
-- [SpecRUA](https://arxiv.org/abs/2612.14929) executes speculatively: latency up to −19%.
-- [ACAP](https://arxiv.org/abs/2611.31205) splits one robot into several persistent coding agents that reason asynchronously per control group, with a lead agent that schedules or takes over. On real robots (25 settings), task-balanced time falls 19.04→13.67 min (−28.2% vs a single agent). Total reasoning time actually grows by 4.95–6.29 min; the saving comes from overlapping reasoning with execution (8.17–9.51 min), while moving several arms at once saves only 0.14–0.18 min.
-- [Robodive](https://robodives.github.io/) streams end-effector phases over SSE and runs three clocks in full duplex (planning 0.4–1.3 Hz, tracking 5–30 Hz, trajectory 50–100 Hz). In its 10-episode libero_spatial ablation, per-step calls get 4/10 at 55.03 s per episode, while half duplex gets 10/10 at 5.97 s with one model call (repository report; the README gives a different table).
-- [StreamRUA](https://arxiv.org/abs/2612.26902) streams a DSL line by line and checks it against live 3D trajectories before execution: LIBERO-PRO 80 tasks 63.8%, 25.7 s per episode.
-- [StreamingRUA](https://arxiv.org/abs/2612.37232) (theory): moving while waiting for the LLM uses up reachability for later requests; turning 10 ms later on a catching task gives +12.34 points (simulation).
-- [DuoRUA](https://arxiv.org/abs/2612.46803) says the next step aloud and speaks, listens and moves at once; when the first choice is wrong, on-time success 44.0%→67.8% (simulation, synthetic speech).
+<a name="d5"></a>
 
-### Monitor, interrupt, brake
+## 5. 运行时架构
 
-- [LiveRUA](https://arxiv.org/abs/2612.34811) wraps a frozen planner with a 2 Hz monitor and a 20–30 Hz soft brake. Real robot, 3 tasks × 30 runs: every interruption succeeded, 0 false stops, trigger 156.8 ms. It tests braking only, not task completion.
-- [OmniRUA](https://arxiv.org/abs/2612.45239) puts monitoring, voice interruption and planning in one model: monitor at 27–35 Hz, stop-arm command in 57–85 ms (excluding image capture and braking). Piper, 6 tasks, 167/180, no baseline.
-- [Glancer](https://arxiv.org/abs/2612.24607) fine-tunes a 4B online judge at 29 ms per check: dynamic tasks 41/50, Astra with periodic checks 0/50.
-- [Fast Monitor, Slow Agent](https://arxiv.org/abs/2612.26338) trains a staged monitor with GRPO to decide when to interrupt a code policy: offline recall 19.82→96.40%.
-- [RoC](https://arxiv.org/abs/2611.26341) wakes the agent only when a task-state monitor asks: RMBench +24.0 points.
-- [ForceHarness](https://arxiv.org/abs/2611.21099) closes the force loop below the model (Polymetis at 1 kHz, a guard at 50 Hz, the harness at a median 14.9 Hz) and ends primitives on contact events rather than a clock, which is what makes a decision every few seconds workable. On a Franka FR3 without a wrist force sensor, Astra goes from 2/60 to 54/60 across six tasks.
+### 让思考和动作重叠
 
-### Move the agent out of the fast loop
+- [AsyncRUA](https://arxiv.org/abs/2612.35234) 执行当前指令时就投机预测下一条:每次衔接的空等 170.5 → 8.0 ms,整回合快 1.28–1.45 倍,成功率持平(冻结 SPAR-9B,仿真)。
+- [SpecRUA](https://arxiv.org/abs/2612.14929) 投机执行:延迟最多 −19%。
+- [ACAP](https://arxiv.org/abs/2611.31205) 把一台机器人拆成多个常驻的编码 agent,按控制组异步推理,由主 agent 调度或接管。真机 25 个设置上,按任务平衡的用时从 19.04 分钟降到 13.67 分钟(对单 agent −28.2%)。推理总时长反而多了 4.95–6.29 分钟;省下的时间来自推理与执行重叠(8.17–9.51 分钟),多臂同时动只省 0.14–0.18 分钟。
+- [Robodive](https://robodives.github.io/) 用 SSE 流式下发末端相位,三个时钟全双工运行(规划 0.4–1.3 Hz,跟踪 5–30 Hz,轨迹 50–100 Hz)。libero_spatial 上 10 次的消融里,逐步调用 4/10、每回合 55.03 秒;半双工 10/10、5.97 秒,只调一次模型(仓库报告,README 另一张表的数字对不上)。
+- [StreamRUA](https://arxiv.org/abs/2612.26902) 逐行流式输出 DSL,执行前用实时 3D 轨迹校验:LIBERO-PRO 80 个任务 63.8%,每回合 25.7 秒。
+- [StreamingRUA](https://arxiv.org/abs/2612.37232)(理论):边动边等 LLM,运动会耗掉后续请求的可达性;接球任务晚转 10 ms,成功率 +12.34 点(仿真)。
+- [DuoRUA](https://arxiv.org/abs/2612.46803) 先说出下一步,边说边听边动;首选出错时,按时成功 44.0%→67.8%(仿真,合成语音)。
 
-- [TSAF](https://arxiv.org/abs/2612.32909) lets a frontier agent demonstrate in a frozen simulator, then distills a visuomotor policy. Real robot, 3 dynamic tasks × 20 runs: 75% / 65% / 45%; the same agent in direct real-time control: 0%.
-- [Cléo](https://arxiv.org/abs/2612.07934): the agent builds a simulator, makes data and trains π0.5; the student needs about 0.3 s of inference per successful grasp (Astra direct control: 74 s).
-- [Code-Guided Policy Learning](https://arxiv.org/abs/2612.46251): a program teacher distills a 3.1–4.5M-parameter student running at 20 Hz; real mug hanging 15/15.
-- [Coding Agents as Task Compilers](https://arxiv.org/abs/2612.40577) compile tasks into frozen experts: 0.38 s per action in Minecraft (Astra playing directly: 3.7–4.4 s).
-- Program first, model only when coverage runs out: [SEEK](https://arxiv.org/abs/2611.33915) and [Instant-RUA](https://arxiv.org/abs/2612.46283) (successful runs compiled into programs and reused by aligning contact points; 6 suites 82.6→95.9%). [COAP](https://arxiv.org/abs/2610.12369) writes all decisions as code with a shared library and calls no model at test time: RoboDojo 42 tasks 70.24%.
+### 监视、打断、刹车
 
-### Agent over a VLA
+- [LiveRUA](https://arxiv.org/abs/2612.34811) 用 2 Hz 监视器加 20–30 Hz 软刹车,包住冻结的规划器。真机 3 个任务 × 30 次:中断全部成功,0 误停,触发 156.8 ms。只测刹车,不测任务完成。
+- [OmniRUA](https://arxiv.org/abs/2612.45239) 把监视、语音打断和规划放进一个模型:监视 27–35 Hz,停臂指令 57–85 ms(不含图像采集和刹车)。Piper 上 6 个任务 167/180,无对照。
+- [Glancer](https://arxiv.org/abs/2612.24607) 微调一个 4B 在线判官,每次 29 ms:动态任务 41/50,Astra 周期检查 0/50。
+- [Fast Monitor, Slow Agent](https://arxiv.org/abs/2612.26338) 用 GRPO 训分阶段监测器,决定何时打断代码策略:离线召回 19.82→96.40%。
+- [RoC](https://arxiv.org/abs/2611.26341) 只在任务状态监视器要求时才唤起 agent:RMBench +24.0 点。
+- [ForceHarness](https://arxiv.org/abs/2611.21099) 把力控闭环放在模型下面(Polymetis 1 kHz,保护层 50 Hz,harness 中位 14.9 Hz),原语在接触事件发生时结束、不按时钟,所以几秒一次的决策也够用。在没有腕部力传感器的 Franka FR3 上,Astra 在 6 个任务上从 2/60 提到 54/60。
 
-- [Harness VLA](https://arxiv.org/abs/2607.08448) uses a frozen VLA as a retryable contact primitive.
-- [The Harness](https://arxiv.org/abs/2612.39739) escalates step by step: code → learned policy → LLM; RoboDojo 39.59, the VLA alone 33.95.
-- [S²Ctrl](https://arxiv.org/abs/2612.45130): a VLM looks ahead asynchronously and a 1.71M-parameter module decides whether to steer the VLA; π0.5 +3.31 points on average.
-- [Reflex-RUA](https://arxiv.org/abs/2612.47935) routes routine manipulation to a trained world-action model and switches to a slow GPT-6.3 Astra branch for recovery and precision steps; a 9B advisor rephrases subtasks and a 4B judge checks progress every 400 ms and wakes Astra only when needed. Per RoboDojo episode: USD 3.42 and 15.88 min (Turbo) or USD 1.52 and 11.91 min (Flash), against USD 5.02 and 17.42 min for HexaShell and USD 26.10 and 39.00 min for RoboProbe; waiting for Astra is still 83% / 70% of runtime. Simulation only.
-- On the VLA side, [DM1-Flash](https://arxiv.org/abs/2612.44337) (5B VLA, 178 real tasks, 534 runs) succeeds 62.92% vs GPT-6.3 Astra 74.16%, but with 24.86 vs 2.26 successes per hour. [VTA](https://arxiv.org/abs/2612.19032) reaches 81% on 5 unseen real tasks vs Astra direct control 84%, in about 25 s vs about 15 minutes.
+### 把 agent 移出快环路
 
-## 6. Real-time and dynamic tasks
+- [TSAF](https://arxiv.org/abs/2612.32909) 在冻结的仿真里让前沿 agent 示教,再蒸馏成视觉运动策略。真机 3 个动态任务各 20 次:75% / 65% / 45%;同一 agent 直接实时控制:0%。
+- [Cléo](https://arxiv.org/abs/2612.07934):agent 建仿真、造数据、训 π0.5;学生每次成功抓取推理约 0.3 秒(Astra 直接控制 74 秒)。
+- [Code-Guided Policy Learning](https://arxiv.org/abs/2612.46251):程序老师在线蒸馏出 3.1–4.5M 参数的 20 Hz 学生;真机挂杯 15/15。
+- [Coding Agents as Task Compilers](https://arxiv.org/abs/2612.40577) 把任务编译成冻结专家:Minecraft 每个动作 0.38 秒(Astra 直接玩 3.7–4.4 秒)。
+- 程序优先、覆盖不到才调模型:[SEEK](https://arxiv.org/abs/2611.33915) 和 [Instant-RUA](https://arxiv.org/abs/2612.46283)(把成功执行编译成程序,回访时按接触点对齐复用;6 个套件 82.6→95.9%)。[COAP](https://arxiv.org/abs/2610.12369) 把决策全写成代码并跨任务共享库,测试时不调模型:RoboDojo 42 个任务 70.24%。
 
-- **Close to zero without pausing.** [RUABench](https://arxiv.org/abs/2612.25287) ties simulator time to inference wall clock. From offline to 1× real time, GPT-6.2 Astra drops 9.77%→1.46% and Opus 5.5 10.96%→2.74%; inference takes 53.5–87.1% of online time. In [Thinking Faster](https://arxiv.org/abs/2612.06920), a simulated humanoid rides a bike: with the clock frozen, Opus 5.5 finishes 5 of 9 first rides; with 3 s per step or real time, 0/9.
-- **More thinking does not help in real time.** In RUABench, raising Astra's reasoning effort from low to xhigh lifts the offline score 23.45→38.82 but the real-time score by only 0.34.
-- **Charge the thinking time.** [ThinkTime-Bench](https://arxiv.org/abs/2612.48092) charges each call the time it would take on a given GPU. Reasoning before every action keeps only 39–64% of its score; it catches up only with 1.8–8× faster compute, and fast deciders trained offline on the slow agent's decisions keep nine tenths of its quality (abstract).
-- **Speed is a capability.** [RoboShadow](https://arxiv.org/abs/2612.09980) counts inference time on the simulator clock. The same GPT-6 Astra on its ultrafast tier goes from 20.1% to 31.5%.
-- **Dynamic tasks are still unsolved.** OmniRUA reports that on RUABench's 17-task dynamic subset, every system scores 0%, including GPT-6.3. [RoboLive](https://arxiv.org/abs/2612.15093) is one of few works that catch moving objects without pausing the simulator; [KalmanAgent](https://arxiv.org/abs/2612.50234) adds Kalman-style predict and update to a frozen agent for moving targets (abstract, no numbers).
-- **The VLA side keeps pulling ahead.** π0.5 60 Hz catches and throws 23,414 times at 99.7% success; RUAs have not attempted this kind of task.
+### agent 调度 VLA
 
-## 7. Status of claims
+- [Harness VLA](https://arxiv.org/abs/2607.08448) 把冻结的 VLA 当作可重试的接触原语。
+- [The Harness](https://arxiv.org/abs/2612.39739) 按「代码 → 学到的策略 → LLM」逐级上报:RoboDojo 39.59 分,所调 VLA 单跑 33.95。
+- [S²Ctrl](https://arxiv.org/abs/2612.45130):VLM 异步前瞻,由 1.71M 参数的模块决定是否引导 VLA;π0.5 平均 +3.31 点。
+- [Reflex-RUA](https://arxiv.org/abs/2612.47935) 把常规操作交给自训的世界动作模型,恢复和精细步骤才切到慢的 GPT-6.3 Astra 分支;9B 顾问改写子任务措辞,4B 判官每 400 ms 检查一次进度,需要时才唤醒 Astra。每个 RoboDojo 回合:Turbo 模式 3.42 美元、15.88 分钟,Flash 模式 1.52 美元、11.91 分钟;HexaShell 5.02 美元、17.42 分钟,RoboProbe 26.10 美元、39.00 分钟。等 Astra 仍占运行时间的 83% / 70%。仅仿真。
+- VLA 一侧,[DM1-Flash](https://arxiv.org/abs/2612.44337)(5B VLA,178 个真机任务共 534 次)成功率 62.92%,GPT-6.3 Astra 74.16%;但每小时成功 24.86 对 2.26。[VTA](https://arxiv.org/abs/2612.19032) 在 5 个未见真机任务上 81%,Astra 直接控制 84%;完成时间约 25 秒对约 15 分钟。
 
-| Claim | Status | Key evidence |
+<a name="d6"></a>
+
+## 6. 实时与动态任务
+
+- **不暂停就接近 0。** [RUABench](https://arxiv.org/abs/2612.25287) 把仿真时间绑到推理墙钟。从离线到 1× 实时,GPT-6.2 Astra 9.77%→1.46%,Opus 5.5 10.96%→2.74%;推理占在线时间的 53.5–87.1%。[Thinking Faster](https://arxiv.org/abs/2612.06920) 让仿真人形骑车:冻结时钟时,Opus 5.5 首骑 9 次完成 5 次;每步限 3 秒或实时运行,0/9。
+- **实时下多想没用。** RUABench 里 Astra 的推理强度从 low 调到 xhigh,离线得分 23.45→38.82,实时只多 0.34。
+- **把思考时间算进去。** [ThinkTime-Bench](https://arxiv.org/abs/2612.48092) 按给定 GPU 的耗时给每次调用计时。每个动作前都先推理,只保住 39–64% 的分数;算力快 1.8–8 倍才追上;用慢 agent 的决策离线训出的快决策器,能保住它九成的质量(摘要)。
+- **速度本身是能力。** [RoboShadow](https://arxiv.org/abs/2612.09980) 把推理时间计入仿真时钟。同一个 GPT-6 Astra 改用 ultrafast 档,SR 20.1%→31.5%。
+- **动态任务仍未解决。** OmniRUA 报告,RUABench 动态子集 17 个任务上,所有系统 SR 为 0%,含 GPT-6.3。[RoboLive](https://arxiv.org/abs/2612.15093) 是少数不暂停仿真、抓运动物体的工作;[KalmanAgent](https://arxiv.org/abs/2612.50234) 给冻结 agent 加上卡尔曼式的预测与更新来抓运动目标(摘要,无数字)。
+- **VLA 一侧在拉开距离。** π0.5 60 Hz 版抛接 23,414 次,成功率 99.7%;RUA 还没碰这类任务。
+
+<a name="d7"></a>
+
+## 7. 结论状态
+
+| 说法 | 状态 | 关键证据 |
 | --- | --- | --- |
-| At current latency, in-loop RUAs cannot do dynamic tasks | Established | RUABench real-time tier at most 2.74%; TSAF direct control 0/20; three more independent results near zero |
-| With the agent offline and a fast controller online, dynamic and contact tasks work | Partly holds | TSAF real robot 75% / 65% / 45%; [VSAP](https://arxiv.org/abs/2612.36946) LIBERO-Dynamic 81.2%; few tasks in both |
-| RUAs can be interrupted in real time and change goals | Partly holds | LiveRUA real-robot interruptions 90/90, but task completion is not measured |
-| Moving the agent out of the test-time loop is the trend | Partly holds | Zero-call programs reach leaderboard-top levels on known tasks, but RoboDojo's highest self-report is the online [Uni-MemRSI](https://arxiv.org/abs/2612.41662) (93.15%); designs are converging on "program first, call the model when coverage runs out" |
+| 在当前延迟下,在环 RUA 做不了动态任务 | 已确立 | RUABench 实时档最高 2.74%;TSAF 直接控制 0/20;另有 3 组独立结果接近 0 |
+| agent 离线、快控制器在线,能做动态和接触任务 | 部分成立 | TSAF 真机 75% / 65% / 45%;[VSAP](https://arxiv.org/abs/2612.36946) LIBERO-Dynamic 81.2%;两者任务数都少 |
+| 能被实时打断并改目标 | 部分成立 | LiveRUA 真机中断 90/90,但不测任务是否完成 |
+| agent 移出测试时环路是趋势 | 部分成立 | 零调用程序在已知任务上到榜首水平;但 RoboDojo 自报最高的是在线系统 [Uni-MemRSI](https://arxiv.org/abs/2612.41662)(93.15%);正在收敛到「程序优先、覆盖不到才调模型」 |
 
-## 8. Open questions and experiments worth running
+<a name="d8"></a>
 
-1. **Online or offline agent?** Without pausing the simulator, compare fully online, offline programs, and program first with failure-triggered calls on the same tasks, reporting success, latency and cost.
-2. **When to decide and when to look again.** In [One More Look](https://arxiv.org/abs/2612.18240), frontier models drop 16–22 of 63 reachable goals on the first step. Run the agent asynchronously with a high-rate execution layer, and compare per-step calls, streamed output, and offline programs with failure wake-ups at the same time budget.
-3. **Matched acceleration.** PodeRUA's per-episode advantage over π0.5 comes from a single paper and an unaccelerated π0.5. A comparison with equal optimization on both sides (quantization, speculative decoding, same GPU) is still missing.
-4. **One metric.** Report per-call inference time, trigger-to-command latency, and episode wall clock together, so systems can be compared.
+## 8. 开放问题与值得做的实验
+
+1. **agent 在线还是离线?** 不暂停仿真,在同一批任务上比较全在线、离线程序、程序优先加失败时唤起三种部署的成功率、延迟和成本。
+2. **何时决策、何时再看。** [One More Look](https://arxiv.org/abs/2612.18240) 中,前沿模型第一步就丢掉 63 个可达目标里的 16–22 个。让 agent 和高频执行层异步运行,在同一时间预算下比较逐步调用、流式输出、离线程序加失败唤起三种做法。
+3. **对等加速的比较。** PodeRUA 每回合比 π0.5 快,只有这一篇论文的证据,对比的 π0.5 也没加速。两边做同等优化(量化、投机解码、同一张 GPU)的比较还没有。
+4. **统一口径。** 同时报单次推理时间、触发到指令的延迟和整回合墙钟,系统之间才能比较。
 
 ---
 
-Maintained alongside our Chinese RUA survey ([mirror](../rua_survey/RUA_Survey.md), synced 2027-01-01, survey rev 214). "Abstract" marks entries whose numbers come from the abstract only. Corrections and additions are welcome by pull request.
+与 RUA 综述同步维护([镜像](../rua_survey/RUA_Survey.md),同步于 2027-01-01,综述 rev 214)。标「摘要」的条目,数字只来自摘要。欢迎用 PR 更正和补充。

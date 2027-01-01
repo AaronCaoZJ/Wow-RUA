@@ -21,7 +21,8 @@ ORANGE = "#f0883e"
 BLUE, GREEN, CYAN, PURPLE, GRAY, YELLOW = "#4493f8", "#3fb950", "#39c5cf", "#a371f7", "#6e7681", "#d29922"
 
 MONO = "SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace"
-SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, 'PingFang SC', 'Noto Sans CJK SC', sans-serif"
+SANS = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', "
+        "'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'WenQuanYi Zen Hei', sans-serif")
 
 
 def esc(s):
@@ -45,16 +46,19 @@ def text_width(s, size, mono=False):
 
 
 def wrap(s, max_w, size):
-    words, lines, cur = s.split(" "), [], ""
-    for w in words:
-        trial = (cur + " " + w).strip()
-        if text_width(trial, size) <= max_w or not cur:
+    """Break at spaces, or between CJK characters; Latin words and numbers stay whole."""
+    import re
+    tokens = re.findall(r"[A-Za-z0-9.+%/×→–\-_]+|\s+|.", s)
+    lines, cur = [], ""
+    for t in tokens:
+        trial = cur + t
+        if text_width(trial.strip(), size) <= max_w or not cur.strip():
             cur = trial
         else:
-            lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
+            lines.append(cur.strip())
+            cur = t.lstrip()
+    if cur.strip():
+        lines.append(cur.strip())
     return lines
 
 
@@ -145,46 +149,46 @@ class Fig:
 
 
 def axes():
-    f = Fig(1120, 500, "How the four axes connect: training, RL design, efficiency and architecture")
+    f = Fig(1120, 500, "四个轴的关系:训练方法、RL 设计、效率、架构")
     W, H = 280, 118
-    f.card(30, 40, W, H, BLUE, "train", "Training methods",
-           ["five sources, fewer teacher calls", "continued pretraining +1.5–3 points"])
-    f.card(420, 40, W, H, GREEN, "rl", "RL design",
-           ["multi-turn, group-relative advantage", "compute 50k → 3k–11k GPU hours"])
-    f.card(810, 40, W, H, CYAN, "deploy", "Efficiency",
-           ["trained RUAs 0.09–1 s per step", "frontier models 5–45 s per call"])
-    f.card(420, 262, W, H, PURPLE, "arch", "Architecture",
-           ["action form, harness geometry", "fast loops below the model"])
+    f.card(30, 40, W, H, BLUE, "train", "训练方法",
+           ["五类监督来源,老师调用在减少", "持续预训练目前只多 1.5–3 点"])
+    f.card(420, 40, W, H, GREEN, "rl", "RL 设计",
+           ["多轮对话,组内相对优势", "算力 5 万 → 3k–11k GPU 小时"])
+    f.card(810, 40, W, H, CYAN, "deploy", "效率",
+           ["训练过的 RUA 每步 0.09–1 秒", "前沿模型每次调用 5–45 秒"])
+    f.card(420, 262, W, H, PURPLE, "arch", "架构",
+           ["动作形式,harness 里的几何", "快环路放在模型下面"])
     # main flow
-    f.arrow([(310, 99), (418, 99)], "warm start", 364, 91, anchor="middle")
-    f.arrow([(700, 99), (808, 99)], "thinking budget", 754, 91, anchor="middle")
+    f.arrow([(310, 99), (418, 99)], "热启动", 364, 91, anchor="middle")
+    f.arrow([(700, 99), (808, 99)], "思考额度", 754, 91, anchor="middle")
     # feedback from architecture (orange, dashed)
-    f.arrow([(560, 262), (560, 160)], "interface decides whether RL starts", 572, 205,
-            color=ORANGE, dashed=True, lcolor=ORANGE, lweight=600, label2="code 19.0% vs poses 1.6%")
-    f.arrow([(420, 321), (170, 321), (170, 160)], "geometry in the harness", 185, 290,
-            color=ORANGE, dashed=True, lcolor=ORANGE, lweight=600, label2="→ demos from sim ground truth")
-    f.arrow([(700, 321), (950, 321), (950, 160)], "overlap thinking and acting", 935, 290, anchor="end",
-            label2="→ less waiting per episode")
-    f.separator(418, "still open")
-    f.card(30, 436, 250, 50, YELLOW, None, "Open problems", [])
+    f.arrow([(560, 262), (560, 160)], "接口决定 RL 能否起步", 572, 205,
+            color=ORANGE, dashed=True, lcolor=ORANGE, lweight=600, label2="代码 19.0%,位姿 1.6%")
+    f.arrow([(420, 321), (170, 321), (170, 160)], "几何交给 harness", 185, 290,
+            color=ORANGE, dashed=True, lcolor=ORANGE, lweight=600, label2="→ 示教可用仿真真值生成")
+    f.arrow([(700, 321), (950, 321), (950, 160)], "思考与动作重叠", 935, 290, anchor="end",
+            label2="→ 每回合少等")
+    f.separator(418, "仍未解决")
+    f.card(30, 436, 250, 50, YELLOW, None, "开放问题", [])
     f.arrow([(280, 461), (338, 461)])
-    f.pill(340, 436, 750, 50, "held-out tasks  ·  real robots  ·  clock keeps running  ·  text actions vs action heads")
+    f.pill(340, 436, 750, 50, "留出任务  ·  真机  ·  时钟不暂停  ·  文本动作对比动作头")
     f.save("axes.svg")
 
 
 def timeline():
     rows = [
-        ("2022–2025", GRAY, "Prehistory", "SayCan, Code as Policies, VoxPoser", "humans write the skills, the LLM picks them"),
-        ("2026-03 → 08", GRAY, "Groundwork", "CaP-X, ENPIRE, RoboDojo, Harness VLA", "code policies benchmarked; agents orchestrate VLAs"),
-        ("2026-09", BLUE, "Trigger", "Show-Harness, Robo-Harness K1, Agent as Policy", "zero-shot arm control becomes consensus"),
-        ("2026-10", BLUE, "Frozen model plus harness", "OpenRUA, Astranomy, COAP, CaPtain", "80–99% on benchmarks; first open post-training"),
-        ("2026-11", GREEN, "Controlled studies and post-training", "AMP1, JustRUA, X-Harness, PEAR", "interfaces compared; simulation RL learns direct control"),
-        ("2026-12 · early", CYAN, "Speed and local deployment", "Fast-RUA, PyRUA-Coder, Lento, SPAR", "a step drops from over ten seconds to 0.1–1 s"),
-        ("2026-12 · late", PURPLE, "Comparison and cheaper training", "π1, PEAR-Go, Datum, RUA-R1, AsyncRUA", "cheaper RL, cold start solved, asynchronous execution"),
+        ("2022–2025", GRAY, "前史", "SayCan、Code as Policies、VoxPoser", "人写好技能和原语,LLM 选择或调用"),
+        ("2026-03 → 08", GRAY, "铺垫", "CaP-X、ENPIRE、RoboDojo、Harness VLA", "代码策略系统评测;agent 调度 VLA"),
+        ("2026-09", BLUE, "触发", "Show-Harness、Robo-Harness K1、Agent as Policy", "前沿模型零样本控制机械臂成为共识"),
+        ("2026-10", BLUE, "冻结模型 + harness", "OpenRUA、Astranomy、COAP、CaPtain", "各基准 80–99%;首个系统的开源后训练"),
+        ("2026-11", GREEN, "对照与后训练", "AMP1、JustRUA、X-Harness、PEAR", "控制变量的接口研究;纯仿真 RL 学会直接控制"),
+        ("2026-12 · 上旬", CYAN, "提速与本地部署", "Fast-RUA、PyRUA-Coder、Lento、SPAR", "单步从十几秒降到 0.1–1 秒"),
+        ("2026-12 · 下旬", PURPLE, "对照与降成本", "π1、PEAR-Go、Datum、RUA-R1、AsyncRUA", "RL 更便宜,冷启动有了解法,执行改成异步"),
     ]
     top, step, ch = 40, 88, 72
     h = top + len(rows) * step + 40
-    f = Fig(1120, h, "How Robot-Use Agents developed, 2022 to 2026")
+    f = Fig(1120, h, "RUA 的发展脉络,2022 到 2026 年")
     lx = 200
     f.body.append(f'<line x1="{lx}" y1="{top+ch/2}" x2="{lx}" y2="{top+(len(rows)-1)*step+ch/2}" stroke="#30363d" stroke-width="2"/>')
     for i, (date, color, name, works, note) in enumerate(rows):
@@ -201,26 +205,26 @@ def timeline():
     # parallel track
     px, pw = 800, 290
     y0 = top + 3 * step
-    f.band(px, y0 - 12, "in parallel · 2026-10 → 12")
-    f.card(px, y0, pw, 150, YELLOW, None, "Products", ["Gemini 4 Argon for Robotics, Antigravity plugins, Robocurve real-robot board"], dashed=True)
-    f.card(px, y0 + 172, pw, 150, YELLOW, None, "Competitions", ["BEHAVIOR 2026 and PhyRC 2027 won by frozen models that write programs offline"], dashed=True)
+    f.band(px, y0 - 12, "同期 · 2026-10 → 12")
+    f.card(px, y0, pw, 150, YELLOW, None, "产品化", ["Gemini 4 Argon for Robotics", "Antigravity 插件、Robocurve 真机榜"], dashed=True)
+    f.card(px, y0 + 172, pw, 150, YELLOW, None, "竞赛", ["BEHAVIOR 2026 和 PhyRC 2027 的冠军", "都是冻结模型加离线改程序"], dashed=True)
     f.save("timeline.svg")
 
 
 def train_pipeline():
-    f = Fig(1120, 560, "How open RUAs are trained: base model, supervision sources, SFT and RL")
-    f.card(30, 40, 230, 104, None, "cpt", "Continued pretraining", ["optional · SPAR, η0, MidRobo"], dashed=True)
-    f.card(30, 220, 230, 104, BLUE, "base", "General VLM", ["Qwen, 2B–27B"])
-    f.arrow([(145, 220), (145, 146)], "optional", 155, 188)
+    f = Fig(1120, 560, "开源 RUA 怎么训:底座、监督来源、SFT 与 RL")
+    f.card(30, 40, 230, 104, None, "cpt", "持续预训练", ["可选 · SPAR、η0、MidRobo"], dashed=True)
+    f.card(30, 220, 230, 104, BLUE, "base", "通用 VLM", ["Qwen,2B–27B"])
+    f.arrow([(145, 220), (145, 146)], "可选", 155, 188)
     # supervision panel
     f.card(330, 30, 330, 440, GREEN, None, None, [])
-    f.text(348, 76, "Supervision sources", 14, TEXT, 600)
+    f.text(348, 76, "监督来源", 14, TEXT, 600)
     chips = [
-        ("Teacher distillation", "Fast-RUA, AuroRUA, Guava, Second Nature"),
-        ("Privileged simulation scripts", "Datum, PodeRUA"),
-        ("Agent-synthesized environments", "RoMA, PRIME"),
-        ("Real-robot data", "SPAR"),
-        ("Failure-recovery data", "PodeRUA, Datum, Lento"),
+        ("蒸馏老师", "Fast-RUA、AuroRUA、Guava、Second Nature"),
+        ("仿真特权脚本", "Datum、PodeRUA"),
+        ("agent 合成的环境", "RoMA、PRIME"),
+        ("真机数据", "SPAR"),
+        ("失败恢复数据", "PodeRUA、Datum、Lento"),
     ]
     for i, (n, w) in enumerate(chips):
         cy = 96 + i * 72
@@ -230,39 +234,39 @@ def train_pipeline():
     f.arrow([(260, 92), (328, 92)])
     f.arrow([(260, 272), (328, 272)])
     # sft / rl / out
-    f.card(740, 80, 170, 96, CYAN, "sft", "SFT", ["on one of the sources"])
-    f.card(740, 300, 170, 104, GREEN, "rl", "RL", ["group-relative", "advantage"])
-    f.card(960, 190, 140, 104, PURPLE, "rua", "Trained RUA", [])
+    f.card(740, 80, 170, 96, CYAN, "sft", "SFT", ["用其中一类来源"])
+    f.card(740, 300, 170, 104, GREEN, "rl", "RL", ["组内相对优势"])
+    f.card(960, 190, 140, 104, PURPLE, "rua", "训练好的 RUA", [])
     f.arrow([(662, 128), (738, 128)])
-    f.arrow([(825, 176), (825, 298)], "warm start", 835, 244)
+    f.arrow([(825, 176), (825, 298)], "热启动", 835, 244)
     f.arrow([(910, 128), (1030, 128), (1030, 188)])
     f.arrow([(910, 352), (1030, 352), (1030, 296)])
     # pure RL bypass
-    f.arrow([(145, 324), (145, 515), (825, 515), (825, 406)], "pure RL with curricula", 300, 505,
+    f.arrow([(145, 324), (145, 515), (825, 515), (825, 406)], "纯 RL + 课程", 330, 505,
             color=ORANGE, dashed=True, lcolor=ORANGE, lweight=600)
-    f.text(480, 505, "PEAR, Neso, RUA-R1, PRIME", 12, MUTED)
+    f.text(450, 505, "PEAR、Neso、RUA-R1、PRIME", 12, MUTED)
     f.save("train_pipeline.svg")
 
 
 def runtime():
-    f = Fig(1120, 560, "How an RUA runs: slow agent loop, fast loops below it, and the offline path")
-    f.band(30, 30, "agent loop · 0.1–45 s per call")
-    f.card(30, 44, 300, 104, BLUE, "agent", "RUA", ["frontier or trained model"])
-    f.card(460, 44, 300, 104, CYAN, "harness", "Harness", ["tools, primitives, receipts"])
-    f.arrow([(330, 80), (458, 80)], "pose · tool call · code", 394, 72, anchor="middle")
-    f.arrow([(460, 118), (332, 118)], "receipt · new image", 396, 136, anchor="middle")
-    f.band(460, 232, "fast loops · 20 Hz – 1 kHz")
-    f.card(460, 246, 300, 104, GREEN, "control", "Controller, VLA or policy", ["ForceHarness runs force at 1 kHz"])
-    f.card(840, 246, 250, 104, PURPLE, "monitor", "Monitor or judge", ["2–35 Hz · LiveRUA, OmniRUA"])
-    f.arrow([(700, 148), (700, 244)], "commands", 712, 176)
-    f.arrow([(840, 298), (762, 298)], "brake", 801, 290, anchor="middle")
-    f.arrow([(965, 246), (965, 196), (240, 196), (240, 150)], "wake the agent", 450, 188,
+    f = Fig(1120, 560, "RUA 怎么运行:慢的 agent 环路、下面的快环路,以及离线路径")
+    f.band(30, 30, "agent 环路 · 每次调用 0.1–45 秒")
+    f.card(30, 44, 300, 104, BLUE, "agent", "RUA", ["前沿模型或训练过的模型"])
+    f.card(460, 44, 300, 104, CYAN, "harness", "Harness", ["工具、原语、回执"])
+    f.arrow([(330, 80), (458, 80)], "位姿 · 工具调用 · 代码", 394, 72, anchor="middle")
+    f.arrow([(460, 118), (332, 118)], "回执 · 新图像", 396, 136, anchor="middle")
+    f.band(460, 232, "快环路 · 20 Hz – 1 kHz")
+    f.card(460, 246, 300, 104, GREEN, "control", "控制器、VLA 或策略", ["ForceHarness 的力控跑在 1 kHz"])
+    f.card(840, 246, 250, 104, PURPLE, "monitor", "监视器或判官", ["2–35 Hz · LiveRUA、OmniRUA"])
+    f.arrow([(700, 148), (700, 244)], "指令", 712, 176)
+    f.arrow([(840, 298), (762, 298)], "刹停", 801, 290, anchor="middle")
+    f.arrow([(965, 246), (965, 196), (240, 196), (240, 150)], "唤醒 agent", 450, 188,
             color=ORANGE, dashed=True, lcolor=ORANGE, lweight=600, anchor="middle")
-    f.separator(400, "agent out of the loop")
-    f.card(30, 420, 300, 110, None, "offline", "Program or distilled policy", ["TSAF, Cléo, COAP, SEEK"], dashed=True)
-    f.arrow([(110, 148), (110, 418)], "writes or trains", 122, 268, label2="offline")
-    f.arrow([(330, 475), (610, 475), (610, 352)], "runs at test time", 470, 467, anchor="middle")
-    f.pill(680, 450, 410, 50, "real dynamic tasks: 75 / 65 / 45% offline vs 0% in the loop", color=TEXT)
+    f.separator(400, "agent 移出环路")
+    f.card(30, 420, 300, 110, None, "offline", "离线程序或蒸馏策略", ["TSAF、Cléo、COAP、SEEK"], dashed=True)
+    f.arrow([(110, 148), (110, 418)], "离线写程序", 122, 268, label2="或训策略")
+    f.arrow([(330, 475), (610, 475), (610, 352)], "测试时运行", 470, 467, anchor="middle")
+    f.pill(680, 450, 410, 50, "真机动态任务:离线 75 / 65 / 45%,在环 0%", color=TEXT)
     f.save("runtime.svg")
 
 
