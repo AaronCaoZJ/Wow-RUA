@@ -2,7 +2,7 @@
 
 RUA 怎么快到能在机器人上跑:一次模型调用要多久,一回合要调几次,运行时怎么安排才不让机器人等模型。训练方法和模型侧架构见 [Train RUA](../train_rua/README.md)。
 
-速度取决于两件事:单次调用多快,一回合调几次。开源小模型单次调用已到 0.1–1 秒;按一回合的模型总时间算,2B 的 PodeRUA 已少于未加速的 π0.5(0.6 对 4.1 秒)。工程手段已把机器人的空等和被打断后的响应压到百毫秒级。但前沿模型每次调用多在 5–45 秒,慢的超过 2 分钟。不暂停仿真时,在环 RUA 做动态任务接近 0;能做动态任务的方案,都把 agent 移出了快环路。
+速度取决于两件事:单次调用多快,一回合调几次。开源小模型单次调用已到 58 ms 到 1 秒;按一回合的模型总时间算,2B 的 PodeRUA 已少于未加速的 π0.5(0.6 对 4.1 秒)。工程手段已把机器人的空等和被打断后的响应压到百毫秒级。但前沿模型每次调用多在 5–45 秒,慢的超过 2 分钟。不暂停仿真时,在环 RUA 做动态任务接近 0;能做动态任务的方案,都把 agent 移出了快环路。
 
 数字除特别说明外都是各论文自报;硬件和口径不同,只比数量级。日期是 2026 年 arXiv 首版日期。
 
@@ -57,17 +57,17 @@ SPAR 说明了只看第一种为什么不够:每步 92 ms,但每个路点后都�
 | [PodeRUA](https://arxiv.org/abs/2612.45377) 2B | 训练过的开源 RUA | 0.22 秒 | 每轮,单张 A6000;裁词表、8 位权重、模板投机解码,未加速时 1.17 秒 |
 | [Unified-RUA](https://arxiv.org/abs/2612.16356) 4B | 训练过的开源 RUA | 0.204 秒 | 每段平均;直接出动作的轮次中位 95 ms |
 | [SPAR](https://arxiv.org/abs/2612.22941) 9B | 训练过的开源 RUA | 92 ms | 仿真两路相机,单张 RTX 5090D |
-| [Ora](https://arxiv.org/abs/2612.49210) 9B | 机器人基础模型(VLA) | 58.1 ms | 单步动作延迟中位数,B200 FP4 |
+| [Ora](https://arxiv.org/abs/2612.49210) 9B | 训练过的开源 RUA | 58.1 ms | 单步动作延迟中位数,B200 FP4 |
 | [π0.5](https://arxiv.org/abs/2504.16054) | 机器人基础模型(VLA) | 47 ms | 每次调用,Astranomy 测 |
 | [π0.5 60 Hz 版](https://arxiv.org/abs/2612.42549) | 机器人基础模型(VLA) | 9.64 ms | 每次调用 P50,RTX 5090 |
 
-训练过的开源 RUA 每步 0.09–1 秒,和加速后的 π0.5 差一到两个数量级。Ora 是离 RUA 最近的 VLA(文本推理和学到的动作 token 在同一条流里),58 ms 正好落在中间。
+训练过的开源 RUA 每步 58 ms 到 1 秒。最快的 Ora 动作是学到的码本 token,和文本推理在同一条流里,比加速后的 π0.5 慢约 6 倍;其余 0.09–1 秒,差一到两个数量级。
 
 <a name="d3"></a>
 
 ## 3. 让单次调用更快
 
-- **推理更短。** PEAR 每次决策约 3.23k 思考 token → [FlashRobo](https://arxiv.org/abs/2612.36461) 中位数 454 → [Fast-RUA](https://arxiv.org/abs/2612.06021) 每次响应 100–300 token → Lento 不写显式思维链 → [JevBot](https://arxiv.org/abs/2612.38446) 不生成 token。这些是怎么训出来的,见 [Train RUA §5](../train_rua/README.md#s5)。
+- **推理更短。** PEAR 每次决策约 3.23k 思考 token → [FlashRobo](https://arxiv.org/abs/2612.36461) 中位数 454 → [Fast-RUA](https://arxiv.org/abs/2612.06021) 每次响应 100–300 token → Lento 不写显式思维链 → [JevBot](https://arxiv.org/abs/2612.38446) 不生成 token(按[综述 2.1](../rua_survey/RUA_Survey.md#b34004) 的规范它归 VLA)。这些是怎么训出来的,见 [Train RUA §5](../train_rua/README.md#s5)。
 - **按需思考。** Unified-RUA 88% 的轮次不思考;[η0-RL](https://arxiv.org/abs/2612.45317) 按 low / medium / xhigh 三档推理强度分组训练;[PEAR-Go](https://arxiv.org/abs/2612.29072) 给每轮设思考额度。
 - **解码加速。** PodeRUA 在单张 A6000 上把每轮从 1.17 秒压到 0.22 秒,LIBERO-PRO 成功率保持在 58.3–58.6%,分三步:
   1. 输出层只留训练用到的 32,842 行(原 248,320 行):0.96 秒。
@@ -133,7 +133,7 @@ SPAR 说明了只看第一种为什么不够:每步 92 ms,但每个路点后都�
 - [The Harness](https://arxiv.org/abs/2612.39739) 按「代码 → 学到的策略 → LLM」逐级上报:RoboDojo 39.59 分,所调 VLA 单跑 33.95。
 - [S²Ctrl](https://arxiv.org/abs/2612.45130):VLM 异步前瞻,由 1.71M 参数的模块决定是否引导 VLA;π0.5 平均 +3.31 点。
 - [Reflex-RUA](https://arxiv.org/abs/2612.47935) 把常规操作交给自训的世界动作模型,恢复和精细步骤才切到慢的 GPT-6.3 Astra 分支;9B 顾问改写子任务措辞,4B 判官每 400 ms 检查一次进度,需要时才唤醒 Astra。每个 RoboDojo 回合:Turbo 模式 3.42 美元、15.88 分钟,Flash 模式 1.52 美元、11.91 分钟;HexaShell 5.02 美元、17.42 分钟,RoboProbe 26.10 美元、39.00 分钟。等 Astra 仍占运行时间的 83% / 70%。仅仿真。
-- VLA 一侧,[DM1-Flash](https://arxiv.org/abs/2612.44337)(5B VLA,178 个真机任务共 534 次)成功率 62.92%,GPT-6.3 Astra 74.16%;但每小时成功 24.86 对 2.26。[VTA](https://arxiv.org/abs/2612.19032) 在 5 个未见真机任务上 81%,Astra 直接控制 84%;完成时间约 25 秒对约 15 分钟。
+- VLA 一侧,[DM1-Flash](https://arxiv.org/abs/2612.44337)(5B VLA,178 个真机任务共 534 次)成功率 62.92%,GPT-6.3 Astra 74.16%;但每小时成功 24.86 对 2.26。[VTA](https://arxiv.org/abs/2612.19032)(先做视频规划,按规范归 WAM)在 5 个未见真机任务上 81%,Astra 直接控制 84%;完成时间约 25 秒对约 15 分钟。
 
 <a name="d6"></a>
 

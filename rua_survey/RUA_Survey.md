@@ -24,8 +24,7 @@
   - [4.3 推理与部署](#b57029)
 - [5. 对照:VLA 与 WAM](#b35642)
   - [5.1 π1](#b35658)
-  - [5.2 Ora](#b94772)
-  - [5.3 其他 VLA 与 WAM 进展](#b37013)
+  - [5.2 其他 VLA 与 WAM 进展](#b37013)
 - [6. 评测](#b65146)
   - [6.1 基准](#b65152)
   - [6.2 真机验证](#b67170)
@@ -97,24 +96,32 @@ RUA(robot-use agent)= 通用 VLM 像用电脑一样用机器人,和 VLA、WAM �
 ### 2.1 定义与边界
 
 - **一句话**:测试时出动作的是通用基础模型本身,经图像、文本、代码、工具调用和机器人交互
-- **判据**:模型冻结或从通用 VLM 后训练;动作是语言模型原生输出;多轮闭环,每轮读新观测和执行回执
+- **判据**:模型冻结或从通用 VLM 后训练;执行的动作从模型自己的语言模型输出层出来(文本、JSON、代码、工具调用,或加进词表的动作 token);多轮闭环,每轮读新观测和执行回执
 - **和 computer-use 的差距**:[ICLWorld](https://arxiv.org/abs/2611.32649) 里同一批模型用电脑 82% / 76%,用机器人 27% / 26%;[ROSWorld](https://arxiv.org/abs/2611.27467) 里机械臂按键鼠最多完成 23 个任务,直接操作桌面 31–39 个。原因是部分可观测、动作不可撤销、结果难验证
 
-三个范式按「先验从哪来、动作从哪出」区分,π1 报告的相关工作也这样分:
+三个范式按两个问题依次区分,下表是结果:
 
-| 范式 | 先验来自 | 动作出口 | 测试时生成画面 | 代表 |
+1. **动作从哪出**:执行的动作从模型自己的语言模型输出层出来(文本、JSON、代码、工具调用,或加进词表的动作 token),而且同一个模型在多轮回合里还能推理、调工具、决定结束,就是 RUA。
+2. **训练时预测什么**:否则动作来自专门的动作模块(流匹配或扩散专家、回归头、分类头)或单次前向的策略。这个模块或它的主干在训练时预测未来画面或视频潜变量,就是 WAM,测试时生不生成画面都算;否则是 VLA。
+
+动作 token 是文本还是学到的码本、写不写文本推理、测试时生不生成画面、作者怎么命名,都不作判据。
+
+| 范式 | 先验来自 | 动作出口 | 训练时预测未来画面 | 代表 |
 | --- | --- | --- | --- | --- |
-| VLA | VLM 加机器人数据,或动作原生预训练 | 连续动作头或离散动作 token | 否 | π0.5、π0.7、[π1](https://pi.website/pi1)、GR00T |
-| WAM | 视频生成模型 | 与未来画面联合生成 | 是(Fast-WAM 质疑其必要) | Cosmos Policy、Genie Envisioner、VPP |
-| RUA | 通用 VLM/LLM,冻结或后训练 | 文本位姿、工具调用、代码 | 否 | GPT-6 Astra、AMP1、SPAR |
+| VLA | VLM 加机器人数据,或动作原生预训练 | 专门的动作头或专家,或单次前向出离散动作 token | 否 | π0.5、π0.7、GR00T、[JevBot](https://arxiv.org/abs/2612.38446) |
+| WAM | 视频生成模型 | 专门的动作模块,与未来画面联合训练 | 是;测试时可以不生成(Fast-WAM) | Cosmos Policy、Genie Envisioner、VPP、[π1](https://pi.website/pi1) |
+| RUA | 通用 VLM/LLM,冻结或后训练 | 模型自己的输出层:文本位姿、工具调用、代码,或词表里的动作 token | 不作判据 | GPT-6 Astra、AMP1、SPAR、[Ora](#b94772) |
 
 **边界案例**
 
-- **π1 归 VLA**:动作由连续流匹配专家生成;未来画面只在训练时预测、推理不生成,所以不是 WAM;任务级和运动级推理写成带坐标的文本,借了 RUA 的做法
-- **Ora 归 VLA**:文本推理和动作在同一条多轮 token 流里,没有动作专家和工具层;但动作是训练出来的 FSQ 码本 token,不从语言出口出来。是离 RUA 最近的 VLA(见 [5.2](#b94772))
-- **Unified-RUA**:用词表保留 token 一次出轨迹,介于 RUA 和 VLA 之间
+- **π1 归 WAM**:执行的连续动作来自流匹配生成专家,这个专家训练时同时预测未来视频潜变量;推理时不生成画面不改变归类。任务级和运动级推理写成带坐标的文本,借了 RUA 的做法(见 [5.1](#b35658))
+- **Ora 归 RUA**:文本推理和动作在同一条多轮 token 流里,每次回复的第一个 token 决定出动作块、思考还是结束。动作是学到的 FSQ 码本 token,但从模型自己的输出层出来,没有动作专家和工具层。作者把这类模型叫 ROMA(见 [3.4 的 Ora 卡片](#b94772))
+- **Unified-RUA 归 RUA**:轨迹经冻结输出层里保留的动作子词表一次前向出来,写文本和工具调用时屏蔽这些 token;第一个 token 选快模式还是思考模式
 - **调度 VLA**:上层 RUA,下层 VLA
-- **Fast-WAM**:WAM 去掉测试时的未来想象,向 VLA 靠拢
+- **Fast-WAM 仍归 WAM**:去掉了测试时的未来想象,但保留视频预测训练
+- **JevBot 归 VLA**:保留 RUA 式的多轮关键帧协议,但把 27B 决策模型的输出层换成线性关键帧头,一次前向答 8 道选择题,不生成 token;动作不从模型自己的输出流出来。标题自称 RUA
+- **PreMo 归 VLA**:一次 prefill 从冻结 VLM 的隐状态读出 B 样条轨迹,再由轻量几何策略补细节,动作同样来自专门模块(摘要)
+- **VTA 归 WAM**:先做视频规划,再用逆动力学和 VLA 专家出动作(见 [5.2](#b37013))
 
 <a name="b34706"></a>
 
@@ -152,7 +159,7 @@ RUA(robot-use agent)= 通用 VLM 像用电脑一样用机器人,和 VLA、WAM �
 
 ### 2.4 总表
 
-训练过的模型全部落在前两列;调度 VLA 和离线程序或策略只出现在零训练和自我改进里。零训练的 19 篇有 13 篇走工具与代码;直接动作一列 14 篇,9 篇是训练过的模型。
+训练过的模型全部落在前两列;调度 VLA 和离线程序或策略只出现在零训练和自我改进里。零训练的 19 篇有 13 篇走工具与代码;直接动作一列 15 篇,10 篇是训练过的模型。
 
 | 方法 \\ 出口 | 直接动作 | 工具与代码 | 调度 VLA | 离线程序或策略 |
 | --- | --- | --- | --- | --- |
@@ -161,7 +168,7 @@ RUA(robot-use agent)= 通用 VLM 像用电脑一样用机器人,和 VLA、WAM �
 | 蒸馏老师 | Second Nature | Guava、AuroRUA |  |  |
 | 纯 RL | PEAR、PEAR-Go、Neso、Robota-PD | RUA-R1、η0-RL、PRIME |  |  |
 | SFT 后接 RL | RoMA | CaPtain、Fast-RUA、PyRUA-Coder |  |  |
-| 持续预训练 | SPAR、η0 |  |  |  |
+| 持续预训练 | SPAR、η0、Ora |  |  |  |
 | 自我改进 | MEMI | Robota-RSI、RUA-RSI、COHERE |  | SEEK、LoopRUA、HiPhys-RSI、OpenSauce |
 
 <a name="b71031"></a>
@@ -217,6 +224,7 @@ RUA(robot-use agent)= 通用 VLM 像用电脑一样用机器人,和 VLA、WAM �
 | [Robota-PD](#b50207) | 12-29 | NVIDIA | 直接动作 | 纯 RL | 特权老师只进奖励 | HF 3 |
 | [Second Nature](#b109545) | 12-30 | 智元、浙大、清华等 | 直接动作 | 蒸馏老师 | 自己的思考模式当老师,蒸馏成不思考的习惯模式 | HF 未收录 |
 | [MEMI](#b110376) | 12-30 | 斯坦福、哈佛、首尔大学等 | 直接动作 | 自我改进 | 记忆当逆问题,离线联合改写两份 prompt | HF 未收录 |
+| [Ora](#b94772) | 12-30 | Amazon FAR、UC Berkeley、CMU | 直接动作 | 持续预训练 | 真机数据 mid-training,动作是学到的码本 token,单步 58 ms | ★约 1.0k,放权重 |
 | [WoI-RUA](#b108814) | 12-31 | NVIDIA、NTU | 工具与代码 | 零训练 | 删掉少用的 MoE 专家,大模型单卡本地跑 | HF 未收录 |
 
 <a name="b58444"></a>
@@ -416,7 +424,7 @@ UCSD, 密歇根大学 · 12-28 · [arXiv](https://arxiv.org/abs/2612.45193) · �
 - **感知与反馈**:SAM 3 加深度得到 3D 框,Contact-GraspNet 给抓取候选;回执分"到达 / 提前停 / 被拒"并附原因;较早的图像卸载成文件链接。
 - **结果**:DeepSeek-V4.1-Flash 在 RoboDojo、RoboTwin、LIBERO-Pro 上分别为 40%、80%、88%。6 个开源模型的成功率与 Terminal-Bench 4.0 近线性相关。
 - **真机**:YAM 双臂,只有定性。
-- **注意**:基准版另有"成功谓词是否满足"工具。只算步数上限内的成功时,uni-robot-agent 反而更高,16.2% 对 10.6%。同名提示:Amazon FAR 的 Ora(见 5.2)和 NTU 的 RoMA(见 3.3)是另外两个工作。
+- **注意**:基准版另有"成功谓词是否满足"工具。只算步数上限内的成功时,uni-robot-agent 反而更高,16.2% 对 10.6%。同名提示:Amazon FAR 的 Ora(见 3.4)和 NTU 的 RoMA(见 3.3)是另外两个工作。
 
 <a name="b108814"></a>
 
@@ -685,7 +693,7 @@ NTU MMLab · 11-30 · [arXiv](https://arxiv.org/abs/2611.41797) · 出口:直接
 - **训练**:先用 agent 的解题轨迹做 SFT,再做 GRPO;二值奖励来自 check()。
 - **结果**:环境数从 100 增到 5,000,LIBERO-Pro 11.07→56.07%;RoboLab-120 39.3%。
 - **真机**:PiPER + Pika 夹爪,10 个任务各 3 次,23/30;没有真机训练数据;对照待核。
-- **注意**:原综述漏收;每任务只跑 3 次;SFT 轨迹来自哪个 agent 待核。同名提示:Amazon FAR 的 Ora(其范式名 ROMA,见 5.2)和 UCSD 的 ORA(见 3.1)是另外两个工作。
+- **注意**:原综述漏收;每任务只跑 3 次;SFT 轨迹来自哪个 agent 待核。同名提示:Amazon FAR 的 Ora(其范式名 ROMA,见 3.4)和 UCSD 的 ORA(见 3.1)是另外两个工作。
 
 <a name="b52349"></a>
 
@@ -718,6 +726,39 @@ NTU MMLab · 11-30 · [arXiv](https://arxiv.org/abs/2611.41797) · 出口:直接
 - **结果**:LIBERO / LIBERO-Pro / RoboCasa 为 88.5 / 82.0 / 53.3%,超过老师 Kimi 的 64.0 / 62.3 / 28.5%;只做 SFT 为 85.5 / 79.9 / 50.4%。
 - **真机**:Franka + Robotiq,4 组 30 次,29/30,任务和场景训练时都没见过;底座只测了两组,1/20;双臂 Piper 只有演示。
 - **注意**:CPT 见过 617 条 LIBERO-Pro 记录;VLA 基线是引用值,每个变体跑 50 次,η0 每个变体只跑 5 次;LIBERO-Pro 成功回合平均要 7.48 分钟。
+
+<a name="b94772"></a>
+
+#### Ora
+
+Amazon FAR、UC Berkeley、CMU · 12-30(12-15 先在 [GitHub](https://github.com/amazon-far/Ora) 和 HF 放权重) · [arXiv](https://arxiv.org/abs/2612.49210) · 出口:直接动作 · 方法:持续预训练 · 讨论度:★约 1.0k,Ora-BF16 HF 33 赞、8,286 次下载;代码和 6 个权重(策略和草稿模型,各 BF16 / FP8 / NVFP4)为 Apache 2.0,训练和 RL 代码未放 · 出处:全文
+
+- **架构**:
+  - 从 Qwen3.5-9B 初始化,共 9.2B(含视觉编码器)。作者把这类模型叫 ROMA(Realtime Omni Action Model),Ora 是第一个。
+  - 动作:每 5 步动作由 FSQ 码本编成 5 个 token(4,096 个码),编解码器各 12.6M 参数,训练一次后冻结;动作是 20 维双臂末端增量(每臂位移 3 维、Rot6D 旋转 6 维、夹爪 1 维)。
+  - 一回合是一段多轮对话,每次回复的第一个 token 决定出动作块、写 `<think>` 推理,还是用 `<|robot_task_done|>` 结束。上下文 1M token,约 5–10 分钟(随相机分辨率);控制周期 166.7 ms,即 6 Hz 决策,README 写的是 30 Hz 双臂控制。
+- **数据与训练**:
+  - mid-training:13.5k 小时机器人数据、80.8 万个训练文档。机器人时长里约 96% 是真机双臂遥操作,3% 是仿真遥操作,1% 是合成数据;文档里纯思维链 44%、引导 21%、视频问答 12%、VQA 10%、反思 7%。
+  - agentic DAgger:9 个 ABC 任务上 5,176 条 on-policy 回合,监督者只用文本轮纠偏。
+  - RL:Dr. GRPO 200 次更新,组大小 16,在 MuJoCo 的 104 个任务上跑(29 个 ABC 任务加 75 个桌面推理任务),用 240 张 H200;奖励是任务 verifier 的分数归一到 [0, 1],文本不给奖励。
+- **速度与结果**:单步动作延迟中位数 58.1 ms(B200,FP4)、80.5 ms(H200,FP8)、107.9 ms(RTX PRO 6000,FP4;BF16 时 145.7 ms)。六层、约 1.5B 的 DFlash2 草稿模型做投机解码,H200 FP8 上文本吞吐 192→775 tok/s;用 SGLang 服务,真机上用 TensorRT。各项测试见下表。
+
+| 测试 | Ora | 对照 |
+| --- | --- | --- |
+| RoboDojo-RC Tier 1 真机,6 个任务 × 20 次 | 53.5%,每回合 0.54 分钟,19 个系统里最快 | GPT-6.2 Astra 加 Codex 97.3%(5.6 分钟);Dream-1 59.5%(1.5 分钟);MolmoAct2 19.5%;GR00T N1.7 9.5% |
+| XDOF Ember-0 真机 | 子任务完成 44.7%(3.1 分钟);严格全任务完成 10.8% | Astra 6.3 子任务 77.2%,严格全任务 52.7% |
+| 仿真 ABC,29 个任务 × 20 个种子 | RL 后 72.6%(FP8 为 69.0%) | RL 前 45.3% |
+| 9 个 VLM 基准均值 | 65.5% | 底座 Qwen3.5-9B 70.3%,RL 前 64.2% |
+
+- **定位**:
+  - 边界:按 [2.1](#b34004) 的判据归 RUA。保留了多轮对话和文本推理,去掉了工具层和动作专家;动作换成学到的码本,但仍从模型自己的输出层出来。
+  - 动作原生:后训练 RUA 里最接近动作原生的就是 Ora,用 13.5k 小时真机数据 mid-training,再在仿真里做 RL;其次是 SPAR(约 50 万条真机轨迹持续预训练,动作仍是文本)。
+  - 速度:单步 58 ms,是训练过的开源 RUA 里最快的,其余在 0.09–1 秒(见 [4.3](#b57029));比 π0.5 60 Hz 版(9.64 ms)慢约 6 倍(GPU 不同)。
+- **注意**:
+  - 真机成功率仍远低于 Astra 加 Codex(53.5% 对 97.3%),快是快在每回合用时;Ember-0 严格完成只有 10.8%。
+  - 没有思考开关、上下文长度或分词方式的消融;唯一的编解码消融看的是闭环漂移(选定方案 1.04 mm/s)。
+  - 训练和 RL 代码未放,结果都是作者自报。媒体报道的 RoboColosseum「31%、188 次、19 个里第 7」论文里没有,论文只说是该榜 Open Bimanual YAM 赛道不微调时得分最高的开源权重模型。
+  - 同名:ROMA 是范式名;[3.3 的 RoMA](#b51915)(NTU)和 [3.1 的 ORA](#b61944)(UCSD)是另外两个工作。
 
 <a name="b40642"></a>
 
@@ -906,7 +947,7 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 | Datum | 脚本示教 SFT | 二值 | G=8,每次更新 16 个混合组 | 只给当前观测 | SFT 37.5,合计 130.1 H100 等效小时 |
 | SPAR | CPT 加联合 SFT | 二值终止加多阶段进度,进度首次创新高才给增量 | 待核 | 待核 | 待核 |
 | RoMA | agent 解题轨迹 SFT | 二值,来自 check() | GRPO | 待核 | 待核 |
-| Ora(VLA,对照) | 13.5k 小时 mid-training 加 agentic DAgger | 任务 verifier 分归一到 [0,1],文本不给奖励 | Dr. GRPO,G=16 | 1M token 窗口 | 240 张 H200 上 200 次更新 |
+| Ora | 13.5k 小时 mid-training 加 agentic DAgger | 任务 verifier 分归一到 [0,1],文本不给奖励 | Dr. GRPO,G=16 | 1M token 窗口 | 240 张 H200 上 200 次更新 |
 
 - **冷启动**:直接 RL 小模型行不通。Datum 照 PEAR 的做法训 4B,1,952 次尝试只成功 4 次。现在的解法是先给信号再 RL:换接口(4.2)、课程、脚本示教 SFT。
 - **少丢样本**:[GoodRUA](https://arxiv.org/abs/2612.44628) 按布局分配 rollout,加上纠错式在线蒸馏,有信息的组从 17.9% 升到 51.0%。[RoboX](https://arxiv.org/abs/2612.46910) 的 scaffold 把全败组从 24.4%(Claude Code)降到 5.3%。
@@ -920,7 +961,7 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 
 **底座与持续预训练**
 
-- **底座**:几乎都从 Qwen 出发:RL 路线默认用 27B(Qwen3.8),4B–9B(Qwen3.5)多走 SFT,[PodeRUA](https://arxiv.org/abs/2612.45377) 用 2B 的 RynnBrain。只有 [JevBot](https://arxiv.org/abs/2612.38446)(线性头)和 [Unified-RUA](https://arxiv.org/abs/2612.16356)(保留 token)动了输出层;PyRUA-Coder 冻结了视觉编码器。
+- **底座**:几乎都从 Qwen 出发:RL 路线默认用 27B(Qwen3.8),4B–9B(Qwen3.5)多走 SFT,[PodeRUA](https://arxiv.org/abs/2612.45377) 用 2B 的 RynnBrain。动了输出层的有 [JevBot](https://arxiv.org/abs/2612.38446)(线性头,按 2.1 归 VLA)、[Unified-RUA](https://arxiv.org/abs/2612.16356)(保留 token)和 [Ora](#b94772)(学到的动作码本);PyRUA-Coder 冻结了视觉编码器。
 - **持续预训练的效果**:η0 的 CPT 比只做 SFT 多约 3 点;[MidRobo](https://arxiv.org/abs/2612.43021) 做 mid-training 后再 SFT,LIBERO 只多 1.5 点,RoboDojo 全量持平。SPAR 是唯一用大量真机轨迹做 CPT 的。三者都没复现 π1 主干消融那样的差距(见 5.1)。
 
 <a name="b62692"></a>
@@ -935,12 +976,13 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 
 > ✅ 已确立:接口和 harness 影响与模型相当。[GroundedRUA](https://arxiv.org/abs/2612.41331) 用同一个 Sol,只改接口,30→75%;但同一 harness 里换代的跳幅同样大([Robo-Pi](https://arxiv.org/abs/2612.38661) 从 GPT-6 换到 GPT-6.3 Astra,29.6→88.9%),接口收益随模型变强而缩小。
 
-- **动作解码**:五种做法:
+- **动作解码**:六种做法,其中分类头一种按 2.1 归 VLA:
   - 文本位姿或增量:PEAR、Datum、SPAR,以及 [WoRV-0](https://arxiv.org/abs/2612.47164) 的 Adaptive Keypose
   - JSON 工具调用:RUA-R1、Fast-RUA、Robota-PD-Lite
   - 代码:PRIME、η0-RL、CaPtain、PyRUA-Coder、Lento
   - 保留 token 一次出轨迹:Unified-RUA
-  - 分类头、不生成文本:JevBot
+  - 学到的码本 token,和推理在同一条流里:Ora
+  - 分类头、不生成文本:JevBot(按 2.1 归 VLA)
 - **代码对比位姿**:同一底座只换接口,PRIME 的底座用位姿只有 1.6%,用代码有 19.0%,而且位姿接口下 RL 每步要约 400 分钟。
 - **动作抽象层级**
   - [ORA](https://arxiv.org/abs/2612.45193):开源模型写短程序比单次调用好,RoboDojo 49% 对 37%。
@@ -987,7 +1029,7 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
   - [PreAct](https://arxiv.org/abs/2612.34891):力的反事实预测让阶段进度 20.8→42.2,但自由空间搬运从 65% 降到 30%。
   - E5prit:单次程序 12.2 分;依次加上经验库、4D 状态、4D WAM 后到 92.8。
 
-> ⚠️ 未确立:推理在控制中起作用。SPAR 开思考反而略差(LIBERO 99.15%、LIBERO-Pro 78.11%);JevBot 完全不生成文本也能在 RLBench 上工作;Unified-RUA 去掉思考路由只降 0.6 点。正面证据只来自记忆和规则类任务(WoRV-0),以及 VLA 一侧的真机思考开关实验(DM1-Flash,见 5.3)。
+> ⚠️ 未确立:推理在控制中起作用。SPAR 开思考反而略差(LIBERO 99.15%、LIBERO-Pro 78.11%);JevBot(按 2.1 归 VLA)完全不生成文本也能在 RLBench 上工作;Unified-RUA 去掉思考路由只降 0.6 点。正面证据只来自记忆和规则类任务(WoRV-0),以及 VLA 一侧的真机思考开关实验(DM1-Flash,见 5.2)。
 
 > ℹ️ 开放问题:推理是否为动作出力。检验:在需要先推出计划的任务上,同 token 预算下比较思考开和关;把推理里的目标物改掉,看动作是否跟着变。
 
@@ -995,9 +1037,9 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 
 ### 4.3 推理与部署
 
-速度取决于单次调用多快和一回合调几次。开源小模型单次调用已到 0.1–1 秒;按一回合的模型总时间算,2B 的 PodeRUA 已少于未加速的 π0.5(0.6 对 4.1 秒)。工程手段已把机器人的空等和被打断后的响应压到百毫秒级。但前沿模型每次调用多在 5–45 秒,慢的超过 2 分钟。不暂停仿真时,在环 RUA 做动态任务接近 0。能做动态任务的方案,都把 agent 移出了快环。
+速度取决于单次调用多快和一回合调几次。开源小模型单次调用已到 58 ms 到 1 秒(Ora 最快,其余 0.1–1 秒);按一回合的模型总时间算,2B 的 PodeRUA 已少于未加速的 π0.5(0.6 对 4.1 秒)。工程手段已把机器人的空等和被打断后的响应压到百毫秒级。但前沿模型每次调用多在 5–45 秒,慢的超过 2 分钟。不暂停仿真时,在环 RUA 做动态任务接近 0。能做动态任务的方案,都把 agent 移出了快环。
 
-**训练过的开源 RUA 单步已到 0.09 到 1 秒,和加速后的 π0.5 仍差一到两个数量级**
+**训练过的开源 RUA 单步已到 58 ms 到 1 秒,和加速后的 π0.5 仍差约 6 倍到两个数量级**
 
 | 系统 | 类别 | 单步延迟 | 说明 |
 | --- | --- | --- | --- |
@@ -1011,7 +1053,7 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 | PodeRUA 2B | 开源 RUA | 220 ms | 每轮,单张 A6000;裁词表、8 位权重、模板投机解码,未加速时 1.17 s |
 | Unified-RUA 4B | 开源 RUA | 204 ms | 每段平均;直接出动作的轮次中位 95 ms |
 | SPAR 9B | 开源 RUA | 92 ms | 仿真两路相机,单张 RTX 5090D |
-| Ora 9B | 机器人基础模型(VLA) | 58 ms | 单步动作延迟中位数,B200 FP4,作者自报 |
+| Ora 9B | 开源 RUA | 58 ms | 单步动作延迟中位数,B200 FP4,作者自报 |
 | π0.5 | 机器人基础模型(VLA) | 47 ms | 每次调用,Astranomy 测 |
 | π0.5 60 Hz 版 | 机器人基础模型(VLA) | 9.64 ms | 每次调用 P50,RTX 5090,作者自报 |
 
@@ -1019,9 +1061,9 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 
 **单次调用多快**
 
-- **差距**:训练过的小模型 0.1–1 秒/步。VLA 侧,[π0.5 60 Hz](https://arxiv.org/abs/2612.42549) 在 RTX 5090 上 P50 9.64 ms/调用,两边差一到两个数量级
-- **推理越来越短**:PEAR 每次决策约 3.23k 思考 token → FlashRobo 中位数 454 → Fast-RUA 每次响应 100–300 token → Lento 不写显式思维链 → JevBot 不生成 token。另一条线是按需思考:Unified-RUA 88% 的轮次不思考;η0-RL 按 low / medium / xhigh 三档推理强度分组训练;PEAR-Go 给每轮设思考额度。
-- **解码加速**:PodeRUA 在单张 A6000 上把每轮从 1.17 s 压到 0.22 s,LIBERO-PRO 成功率保持在 58.3–58.6%:输出层只留训练用到的 32,842 行(原 248,320 行),降到 0.96 s;8 位权重,0.66 s;用代码模板规则和训练数据的 n-gram 表在 CPU 上起草、做投机解码,0.22 s。每次前向平均确认 8.6 个 token,模型自己写的只占 12%,主要是坐标数字。CaPtain 用 4 比特量化,两张消费级显卡每轮 0.76 s。VLA 一侧的 Ora 用约 1.5B 的 DFlash2 草稿模型做投机解码,B200 FP4 上单步 58.1 ms(见 5.2)。
+- **差距**:训练过的开源 RUA 58 ms–1 秒/步(Ora 最快,其余 0.1–1 秒)。VLA 侧,[π0.5 60 Hz](https://arxiv.org/abs/2612.42549) 在 RTX 5090 上 P50 9.64 ms/调用,比 Ora 快约 6 倍,比其余快一到两个数量级
+- **推理越来越短**:PEAR 每次决策约 3.23k 思考 token → FlashRobo 中位数 454 → Fast-RUA 每次响应 100–300 token → Lento 不写显式思维链 → JevBot 不生成 token(按 2.1 归 VLA)。另一条线是按需思考:Unified-RUA 88% 的轮次不思考;η0-RL 按 low / medium / xhigh 三档推理强度分组训练;PEAR-Go 给每轮设思考额度。
+- **解码加速**:PodeRUA 在单张 A6000 上把每轮从 1.17 s 压到 0.22 s,LIBERO-PRO 成功率保持在 58.3–58.6%:输出层只留训练用到的 32,842 行(原 248,320 行),降到 0.96 s;8 位权重,0.66 s;用代码模板规则和训练数据的 n-gram 表在 CPU 上起草、做投机解码,0.22 s。每次前向平均确认 8.6 个 token,模型自己写的只占 12%,主要是坐标数字。CaPtain 用 4 比特量化,两张消费级显卡每轮 0.76 s。Ora 用约 1.5B 的 DFlash2 草稿模型做投机解码,B200 FP4 上单步 58.1 ms,是训练过的开源 RUA 里最快的(见 3.4)。
 - **蒸馏到本地**:[Guava](#b101871) 的 4B 学生在单张 RTX 5090 上每次调用 0.587 s,老师 GPT-5.4 走 API 时 4.168 s;每回合调用次数相近(9.60 对 10.10),请求时间 42.10→5.64 s。[WoI-RUA](https://arxiv.org/abs/2612.51082) 不蒸馏,按控制机器人时的选中频率删掉 DeepSeek 2/3 的 MoE 专家,SR 57.6→56.0%,GPU 显存 140→51 GB,单卡每回合 662→181 s。
 - **缩短空等**:
   - [AsyncRUA](https://arxiv.org/abs/2612.35234) 执行当前指令时就投机预测下一条:每次衔接空等 170.5→8.0 ms,整回合快 1.28–1.45 倍,成功率持平(冻结 SPAR-9B,仿真)
@@ -1065,7 +1107,7 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 
 ### 5.1 π1
 
-[π1](https://pi.website/pi1)(Physical Intelligence,12-16)是 RUA 最强的对照:长程灵巧任务上把冻结前沿模型甩开一个数量级,但它借了 RUA 的文本推理,通用能力也低于前沿模型。它归 VLA。
+[π1](https://pi.website/pi1)(Physical Intelligence,12-16)是 RUA 最强的对照:长程灵巧任务上把冻结前沿模型甩开一个数量级,但它借了 RUA 的文本推理,通用能力也低于前沿模型。按 2.1 的判据它归 WAM:执行的动作来自流匹配专家,这个专家训练时同时预测未来视频潜变量。
 
 - **模型**:主干用 Qwen3 8B 纯文本 LLM 初始化,视觉编码器是从零训的 ViT-g/16,加了动作、定位、几何监督。
 - **三个部件**:
@@ -1087,8 +1129,7 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 - **微调后的长程任务**:六个任务里,做菜和配件包两项 Astra 都是 0%,π1 是 77% 和 92%。
 - **对后训练 RUA 的挑战**:
   - 主干消融:其余组件全保留,机器人样本数对齐。现成 Qwen3-VL 作主干时,长程每小时成功 3.4,π1 主干是 9.8;任务进度 59% 对 79%。
-  - 后训练 RUA 全都从现成 VLM 出发,最接近「动作原生」的是 SPAR 的真机轨迹持续预训练(见 3.4)。
-  - 边界上的 Ora 更接近动作原生:同样从通用 VLM 出发,但用 13.5k 小时真机数据做 mid-training,并把动作换成学到的码本 token(见 [5.2](#b94772))。
+  - 后训练 RUA 全都从现成 VLM 出发。最接近「动作原生」的是 [Ora](#b94772):用 13.5k 小时真机数据做 mid-training,动作换成学到的码本 token;其次是 SPAR 的真机轨迹持续预训练,动作仍是文本(都见 3.4)。
   - 但换主干时视觉编码器也一起换了,两者的贡献分不开。
 - **RUA 仍占优的地方**:
   - 通用能力:56 个 VLM 基准上,π1 76.0,Gemini 4 Carbon 84.6,GPT-6.2 Astra 80.5。
@@ -1099,49 +1140,14 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
   - 指标是 PI 自定的,基线也是 PI 自己跑的。
 - **现状**:12-16 之后没有新的一手信息。权重未开放,只有 API;[openpi](https://github.com/Physical-Intelligence/openpi) 只到 π0.5。没找到第三方复现。
 
-<a name="b94772"></a>
-
-### 5.2 Ora
-
-[Ora](https://arxiv.org/abs/2612.49210)(Amazon FAR、UC Berkeley、CMU)是离 RUA 最近的 VLA:文本推理和动作在同一段多轮对话里,没有动作专家、规划器和工具调用层;但动作是学出来的码本 token,按 [2.1](#b34004) 的判据归 VLA。单步 58 ms,真机上每回合用时是 19 个系统里最短的,成功率仍明显低于 Astra 加 Codex。
-
-12-15 先在 [GitHub](https://github.com/amazon-far/Ora) 和 HF 放权重,arXiv 12-30 才上 · 讨论度:★约 1.0k,Ora-BF16 HF 33 赞、8,286 次下载 · 代码和 6 个权重(策略和草稿模型,各 BF16 / FP8 / NVFP4)为 Apache 2.0,训练和 RL 代码未放 · 出处:全文
-
-- **模型**:
-  - 从 Qwen3.5-9B 初始化,共 9.2B(含视觉编码器)。作者把这类模型叫 ROMA(Realtime Omni Action Model),Ora 是第一个。
-  - 动作:每 5 步动作由 FSQ 码本编成 5 个 token(4,096 个码),编解码器各 12.6M 参数,训练一次后冻结;动作是 20 维双臂末端增量(每臂位移 3 维、Rot6D 旋转 6 维、夹爪 1 维)。
-  - 一回合是一段多轮对话,每次回复的第一个 token 决定出动作块、写 `<think>` 推理,还是用 `<|robot_task_done|>` 结束。上下文 1M token,约 5–10 分钟(随相机分辨率);控制周期 166.7 ms,即 6 Hz 决策,README 写的是 30 Hz 双臂控制。
-- **数据与训练**:
-  - mid-training:13.5k 小时机器人数据、80.8 万个训练文档。机器人时长里约 96% 是真机双臂遥操作,3% 是仿真遥操作,1% 是合成数据;文档里纯思维链 44%、引导 21%、视频问答 12%、VQA 10%、反思 7%。
-  - agentic DAgger:9 个 ABC 任务上 5,176 条 on-policy 回合,监督者只用文本轮纠偏。
-  - RL:Dr. GRPO 200 次更新,组大小 16,在 MuJoCo 的 104 个任务上跑(29 个 ABC 任务加 75 个桌面推理任务),用 240 张 H200;奖励是任务 verifier 的分数归一到 [0, 1],文本不给奖励。
-- **速度**:单步动作延迟中位数 58.1 ms(B200,FP4)、80.5 ms(H200,FP8)、107.9 ms(RTX PRO 6000,FP4;BF16 时 145.7 ms)。六层、约 1.5B 的 DFlash2 草稿模型做投机解码,H200 FP8 上文本吞吐 192→775 tok/s;用 SGLang 服务,真机上用 TensorRT。
-
-| 测试 | Ora | 对照 |
-| --- | --- | --- |
-| RoboDojo-RC Tier 1 真机,6 个任务 × 20 次 | 53.5%,每回合 0.54 分钟,19 个系统里最快 | GPT-6.2 Astra 加 Codex 97.3%(5.6 分钟);Dream-1 59.5%(1.5 分钟);MolmoAct2 19.5%;GR00T N1.7 9.5% |
-| XDOF Ember-0 真机 | 子任务完成 44.7%(3.1 分钟);严格全任务完成 10.8% | Astra 6.3 子任务 77.2%,严格全任务 52.7% |
-| 仿真 ABC,29 个任务 × 20 个种子 | RL 后 72.6%(FP8 为 69.0%) | RL 前 45.3% |
-| 9 个 VLM 基准均值 | 65.5% | 底座 Qwen3.5-9B 70.3%,RL 前 64.2% |
-
-- **对 RUA 的意义**:
-  - 边界:保留了 RUA 的多轮对话和文本推理,去掉了工具层和动作专家,动作出口换成学到的码本。
-  - 动作原生:后训练 RUA 里最接近的是 SPAR(约 50 万条真机轨迹持续预训练,动作仍是文本);Ora 走得更远,用 13.5k 小时真机数据 mid-training,再在仿真里做 RL。
-  - 速度:单步 58 ms,比训练过的开源 RUA(0.09–1 秒,见 [4.3](#b57029))快一个数量级以上,比 π0.5 60 Hz 版(9.64 ms)慢约 6 倍(GPU 不同)。
-- **要打折扣的**:
-  - 真机成功率仍远低于 Astra 加 Codex(53.5% 对 97.3%),快是快在每回合用时;Ember-0 严格完成只有 10.8%。
-  - 没有思考开关、上下文长度或分词方式的消融;唯一的编解码消融看的是闭环漂移(选定方案 1.04 mm/s)。
-  - 训练和 RL 代码未放,结果都是作者自报。媒体报道的 RoboColosseum「31%、188 次、19 个里第 7」论文里没有,论文只说是该榜 Open Bimanual YAM 赛道不微调时得分最高的开源权重模型。
-  - 同名:ROMA 是范式名;[3.3 的 RoMA](#b51915)(NTU)和 [3.1 的 ORA](#b61944)(UCSD)是另外两个工作。
-
 <a name="b37013"></a>
 
-### 5.3 其他 VLA 与 WAM 进展
+### 5.2 其他 VLA 与 WAM 进展
 
 - [DM1-Flash](https://arxiv.org/abs/2612.44337)(Dexmal,12-28):5B VLA,178 个真机任务共 534 次。
   - 成功率 62.92%,GPT-6.3 Astra 74.16%;但每小时成功 24.86 对 2.26。
   - 前沿 RUA 成功率仍领先,吞吐落后一个数量级。开思考比关思考高 8.05 点,是 VLA 侧推理有用的真机证据。
-- [VTA](https://arxiv.org/abs/2612.19032)(12-11):视频规划 + 逆动力学 + VLA 专家。5 个未见真机任务上 81%,Astra 直接控制 84%;完成时间约 25 秒对约 15 分钟。视频先验能以几十倍的速度接近 RUA 的泛化。
+- [VTA](https://arxiv.org/abs/2612.19032)(12-11):视频规划 + 逆动力学 + VLA 专家;先生成视频再出动作,按 2.1 归 WAM。5 个未见真机任务上 81%,Astra 直接控制 84%;完成时间约 25 秒对约 15 分钟。视频先验能以几十倍的速度接近 RUA 的泛化。
 - [π0.5 60 Hz](https://arxiv.org/abs/2612.42549)(12-26):RTX 5090 上每次调用 P50 9.64 ms,抛接 23,414 次成功率 99.7%。动态任务的延迟差距在拉大,RUA 还没碰这类任务。
 - [SwiftWAM](https://arxiv.org/abs/2612.29342)(12-17):从零训 0.63–0.85B 的潜空间 WAM,闭环 15–30 Hz。摘要直接把 RUA 定位为「泛化广但慢」。
 - [WAMology](https://arxiv.org/abs/2612.29375)(NVIDIA SRL,12-17):只用 DROID 训的 1.3B WAM,在 RoboLab 上 49.9%,高于后训练 RUA 在该基准上的零样本最好成绩。
@@ -1193,7 +1199,7 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 
 ### 6.2 真机验证
 
-后训练开源 RUA 有 15 篇给了真机成功次数,每篇 20–120 次,任务以抓放、开抽屉、套杯为主。它们已不都是零样本:η0 用了真机数据,PodeRUA 用了真机示教,JevBot 用了孪生示教。SPAR、[Native-RUA](https://arxiv.org/abs/2612.28879) 只有演示。平台和注意事项见各张卡片。
+后训练开源 RUA 有 15 篇给了真机成功次数,每篇 20–120 次,任务以抓放、开抽屉、套杯为主;表里另列 JevBot 备查,按 2.1 它归 VLA。它们已不都是零样本:η0 用了真机数据,PodeRUA 用了真机示教,Ora 用 13.5k 小时真机数据做了 mid-training,JevBot 用了孪生示教。SPAR、[Native-RUA](https://arxiv.org/abs/2612.28879) 只有演示。平台和注意事项见各张卡片。
 
 | 工作 | 任务 × 次数 | 结果(对照) | 怎么上真机 |
 | --- | --- | --- | --- |
@@ -1207,11 +1213,12 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 | [AuroRUA](https://arxiv.org/abs/2612.31345) | 单臂 5 个任务 25 次;双臂 2 个任务 20 次 | 单臂 17/25(PEAR 6/25,底座 0/25);双臂 14/20 | 纯仿真 SFT,零样本 |
 | [PRIME](https://arxiv.org/abs/2612.33800) | 5 个任务,25 次 | 23/25;底座同摆放 7/25 | 纯仿真 RL,零样本 |
 | [Datum](https://arxiv.org/abs/2612.35146) | 2 类任务,40 次 | SFT 27/40;SFT + RL 29/40;底座 0/40 | 零样本;把腕部图像对齐到仿真视角 |
-| [JevBot](https://arxiv.org/abs/2612.38446)(RealMan RM75) | 4 个物体,120 次 | 100/120,无对照 | 在标定过的孪生里补了 6,240 条仿真示教;任务只有"抓起并保持" |
+| [JevBot](https://arxiv.org/abs/2612.38446)(RealMan RM75;按 2.1 归 VLA) | 4 个物体,120 次 | 100/120,无对照 | 在标定过的孪生里补了 6,240 条仿真示教;任务只有"抓起并保持" |
 | [η0](https://arxiv.org/abs/2612.40976) | 4 组,30 次 | 29/30;底座只测了两组,1/20 | 持续预训练含真机数据集,再加仿真 SFT |
 | [RUA-R1](https://arxiv.org/abs/2612.41437) | 5 个任务,50 次 | 41/50;同一 harness 下 GPT-6 Astra 40/50;底座 7/50 | 纯仿真 RL,零样本;只配了基座变换、TCP、相机标定 |
 | [PodeRUA](https://arxiv.org/abs/2612.45377)(Franka Research 3) | 3 个任务,90 次 | 84.4%;π0.5 70.0%;LaWAM 68.9%;GR00T-N1.6 53.3%;Fast-WAM 50.0% | 非零样本:用真机遥操作示教新训 LoRA |
 | [η0-RL](https://arxiv.org/abs/2612.45317) | 6 个任务,60 次 | Franka 26/30(底座 4/30);PiPER 11/30(底座 6/30) | 纯仿真 RL,无真机数据 |
+| [Ora](https://arxiv.org/abs/2612.49210) | RoboDojo-RC Tier 1,6 个任务 × 20 次;XDOF Ember-0 | 53.5%,每回合 0.54 分钟;GPT-6.2 Astra 加 Codex 97.3%(5.6 分钟)。Ember-0 子任务 44.7%、严格全任务 10.8%(Astra 6.3 77.2%、52.7%) | 13.5k 小时真机数据 mid-training,agentic DAgger 后在 MuJoCo 里 RL |
 
 - **冻结模型的真机评测**:
   - PhAIL:266 个任务,共 3,788 次。GPT-6.2 Astra 81.1% [74.1, 88.0](100 次),FLUX-mimic-x 68.3%,π0.5 51.7%
@@ -1272,7 +1279,7 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 | 提速与本地部署 | 2026-12 上旬 | [Fast-RUA](https://arxiv.org/abs/2612.06021)、[Robota-RSI](https://arxiv.org/abs/2612.13193)、[Unified-RUA](https://arxiv.org/abs/2612.16356)、[PyRUA-Coder](https://arxiv.org/abs/2612.17172)、[Lento](https://arxiv.org/abs/2612.18627)、[SPAR](https://arxiv.org/abs/2612.22941)、[RoboLive](https://arxiv.org/abs/2612.15093)、[RUAcc-3D](https://arxiv.org/abs/2612.11103) | 单步从十几秒降到 0.1–1 秒;上半月近 30 篇 |
 | 产品化与第三方榜 | 2026-10 至 12 | [Gemini 4 Argon for Robotics](https://developers.googleblog.com/gemini-4-argon-for-robotics/)、[Antigravity Robotics 插件](https://github.com/google-deepmind/robotics-antigravity-plugin)、[MHS 与 Arm](https://www.anthropic.com/news/model-hardware-standard-arm)、[Robocurve 真机榜](https://robocurve.org/)、[AA-Robotics](https://artificialanalysis.ai/articles/aa-robotics) | Google 把 RUA 做成开发者插件:11-17 上线,12-18 扩到 4 个,技能开源;Anthropic 做设备接入标准;OpenAI 发布稿不提机器人,数字都来自第三方 |
 | 竞赛 | 2026-11 至 12 | [HiPhys-RSI](https://arxiv.org/abs/2612.35965)(BEHAVIOR 2026 冠军)、[LoopRUA](https://arxiv.org/abs/2612.40549)(PhyRC 2027 Phase 1 冠军) | 两个公开竞赛的冠军都是冻结模型 + coding agent 离线改程序,测试时跑程序 |
-| 对照与降成本 | 2026-12 下旬 | [π1](https://pi.website/pi1)、[DM1-Flash](https://arxiv.org/abs/2612.44337)、[PEAR-Go](https://arxiv.org/abs/2612.29072)、[Robota-PD](https://arxiv.org/abs/2612.46308)、[AuroRUA](https://arxiv.org/abs/2612.31345)、[Datum](https://arxiv.org/abs/2612.35146)、[AsyncRUA](https://arxiv.org/abs/2612.35234)、[WorldRUA](https://arxiv.org/abs/2612.38306) | 动作原生 VLA 给出正面对比;后训练转向降低 RL 成本、解决冷启动;执行改成异步 |
+| 对照与降成本 | 2026-12 下旬 | [π1](https://pi.website/pi1)、[DM1-Flash](https://arxiv.org/abs/2612.44337)、[PEAR-Go](https://arxiv.org/abs/2612.29072)、[Robota-PD](https://arxiv.org/abs/2612.46308)、[AuroRUA](https://arxiv.org/abs/2612.31345)、[Datum](https://arxiv.org/abs/2612.35146)、[AsyncRUA](https://arxiv.org/abs/2612.35234)、[WorldRUA](https://arxiv.org/abs/2612.38306) | 动作原生模型(π1,按 2.1 归 WAM)给出正面对比;后训练转向降低 RL 成本、解决冷启动;执行改成异步 |
 
 <a name="b73677"></a>
 
@@ -1280,6 +1287,7 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 
 | 日期 | 改动 |
 | --- | --- |
+| 01-01 | 按新判据重分边界案例(见 2.1):先看执行的动作是否从模型自己的输出层出来,再看训练时是否预测未来画面;动作 token 的形式和作者命名不作判据。Ora 归 RUA,原 5.2 改为 3.4 的核心卡片,原 5.3 改为 5.2;π1、VTA 归 WAM;JevBot、PreMo 归 VLA,留在原处备查;Unified-RUA 归 RUA。2.1 范式表、2.4 总表、第 3 节总表、4.1–4.3、6.2 和延迟图随之更新。核心 47 篇,归档 219 条 |
 | 01-01 | 读了 8 篇候选的全文:WoI-RUA、Second Nature、MEMI 升为核心卡片,RoboMurphy 进 6.1 基准表;Neso-Flash、Reflex-RUA、RoboLesson、TermiAgent-RSI 留在归档,改用全文数字。订正:WoI-RUA 出口是工具与代码,RoboLesson 出口是工具与代码;Second Nature 的习惯模式靠 LoRA 训成,确属蒸馏老师。核心 46 篇,归档 219 条 |
 | 01-01 | 补漏:对照 awesome-rua-vla-wam 仓库的 RUA 列表,补入 9–11 月漏收的 17 篇和 Robodive;按四条标准,GPT-Policy、Spotter、SenseNova-RoboRSI、ThinkLocoManip、ForceHarness、Embo-Harness、ACAP、LEAP、Guava 升为核心卡片,Embodied First Exam 进 6.1,其余进归档;9.2 补 9 篇前史。扫 12-29 到 12-31 的 arXiv,新收 26 篇,只读了摘要,全部进归档。Ora 单列为 5.2(原 5.2 改为 5.3),2.1 加边界案例,4.1 RL 表和 4.3 加 Ora,延迟图加 Ora 和 Guava;4.3 加 ACAP、Guava、FastHarness 等效率证据;ORA 卡片改正运动准备的描述;FAR-1 补上 Amazon FAR。核心 43 篇,归档 223 条 |
 | 01-01 | 第 4 节改为三条主线:训练与优化、接口与 harness、推理与部署,原 4.2 架构设计拆进这三节;4.1 新增「数据从哪来」,4.3 新增解码加速和每回合模型时间,按单次调用、调用次数、实时三组排;PodeRUA 从归档升为核心工作(核心 34 篇,归档 189 条);TL;DR 按现状和三条线分组 |
@@ -1406,7 +1414,7 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 
 - [TaskJev](https://arxiv.org/abs/2612.50648) · 12-31 · 调度 VLA / 示教 SFT · 用现有操作数据训一个流式 verifier,取代周期性 VLM 查询,历史变长时打分延迟基本不变;Piper 真机成功率相对 +58.3%,VLM 调用更少(摘要)
 - [RoboLesson](https://arxiv.org/abs/2612.50057) · 12-31 · 工具与代码 / 示教 SFT · 小鹏、北大;自动诊断弱点、按需生成场景,用特权参考程序出数据做多轮 SFT;自建 131 个任务上 Qwen3.6-35B 三轮 16.79→64.12%,同起点 SFT 75/131 胜过 RL 66/131
-- [PreMo](https://arxiv.org/abs/2612.47921) · 12-30 · 直接动作 / 示教 SFT · 一次 prefill 从冻结 VLM 的隐状态读出 B 样条粗轨迹,轻量几何策略续写细节;LIBERO 比同底座的文本 agent +8.8 点、成功用时 −54%,真机 4 个任务 93.3%(摘要)
+- [PreMo](https://arxiv.org/abs/2612.47921) · 12-30 · 直接动作 / 示教 SFT · 一次 prefill 从冻结 VLM 的隐状态读出 B 样条粗轨迹,轻量几何策略续写细节;LIBERO 比同底座的文本 agent +8.8 点、成功用时 −54%,真机 4 个任务 93.3%(摘要);按 2.1 归 VLA(轨迹从隐状态读出),列此备查
 - [WoRV-0](https://arxiv.org/abs/2612.47164) · 12-29 · 直接动作 / 示教 SFT · 用 26K 条带记忆标注的行为树专家示教,RoboMME 93.1%,但三个评测域都在训练数据里
 - [S²Ctrl](https://arxiv.org/abs/2612.45130) · 12-28 · 调度 VLA / 示教 SFT · VLM 异步前瞻,由 1.71M 参数的模块决定是否引导 VLA;π0.5 平均 +3.31 点(训练信号待核)
 - [Talk2Switch / SHINE](https://arxiv.org/abs/2612.37610) · 12-22 · 调度 VLA / 示教 SFT · 用语音改任务,不重置环境,由 agent 指挥微调过的 π0.5;LIBERO-Goal-Switch 指令成功率 +63.83 点
@@ -1440,7 +1448,7 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 ### 8.5 SFT 后接 RL
 
 - [GoodRUA](https://arxiv.org/abs/2612.44628) · 12-28 · 工具与代码 / SFT 后接 RL · 从 Fast-RUA 的 SFT 起点出发,同 RL 步数下 LIBERO 98.50%
-- [JevBot](https://arxiv.org/abs/2612.38446) · 12-23 · 直接动作 / SFT 后接 RL · 一次前向答 8 道选择题得出关键帧,不生成文本;真机抓起并保持 100/120,无对照
+- [JevBot](https://arxiv.org/abs/2612.38446) · 12-23 · 直接动作 / SFT 后接 RL · 一次前向答 8 道选择题得出关键帧,不生成文本;真机抓起并保持 100/120,无对照;按 2.1 归 VLA(动作来自分类头,不生成 token),列此备查
 - [Native-RUA](https://arxiv.org/abs/2612.28879) · 12-17 · 工具与代码 / SFT 后接 RL · 先 CPT,再把示教转成代码加多老师 SFT,最后 GRPO;每个基准单独一个模型,RoboDojo 51.3%
 - [TurboRUA](https://arxiv.org/abs/2612.21840) · 12-14 · 直接动作 / SFT 后接 RL · 不用外部工具,奖励是进度加效率,LIBERO 74.7%
 - [FlashRUA](https://arxiv.org/abs/2612.13580) · 12-08 · 直接动作 / SFT 后接 RL · 主体是冻结模型加动作队列;只在 Hanoi 上训了 7B,留出布局 0→83.3%
@@ -1597,4 +1605,4 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 
 ---
 
-本次同步:2027-01-01,线上 rev 214。本文件由线上 Claude Doc 导出,不要只改这里:先改线上,再按 [sync/README.md](sync/README.md) 重新导出。
+本次同步:2027-01-01,线上 rev 274。本文件由线上 Claude Doc 导出,不要只改这里:先改线上,再按 [sync/README.md](sync/README.md) 重新导出。

@@ -124,6 +124,10 @@ class Converter:
         for node in el:
             out.append(self.inline_node(node, in_table))
         s = "".join(out)
+        # Adjacent bold runs (an edit inside bold text splits it) would print as
+        # "**a ****b**"; literal asterisks are escaped, so "****" only appears at
+        # such a seam and can be dropped to join the runs.
+        s = s.replace("****", "")
         if in_table:
             s = s.replace("|", "\\|")
         return s
