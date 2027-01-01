@@ -145,4 +145,4 @@ Model time per episode = time per call × calls per episode.
 
 ---
 
-Maintained alongside our Chinese RUA survey (synced 2027-01-01, survey rev 203). "Abstract" marks entries whose numbers come from the abstract only. Corrections and additions are welcome by pull request.
+Maintained alongside our Chinese RUA survey ([mirror](../rua_survey/RUA_Survey.md), synced 2027-01-01, survey rev 203). "Abstract" marks entries whose numbers come from the abstract only. Corrections and additions are welcome by pull request.

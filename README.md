@@ -20,6 +20,7 @@
 - 🌐 [Robot-Use Agents](#robot-use-agents)
 - 🏋️ [Train RUA](train_rua/README.md): training methods, RL design, model-side architecture
 - 🚀 [Deploy RUA](deploy_rua/README.md): efficiency design, runtime architecture
+- 📖 [RUA 综述](rua_survey/RUA_Survey.md): our full survey in Chinese, mirrored from its online version
 
 **Vision-Language-Action (VLA) Models**
 - 🧠 [VLA Models](#vla-models)
