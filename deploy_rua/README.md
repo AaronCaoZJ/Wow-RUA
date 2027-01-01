@@ -19,7 +19,10 @@ RUA 怎么快到能在机器人上跑:一次模型调用要多久,一回合要�
 
 运行时怎么分层:慢的 agent 环路做决策,下面的快环路执行和监视,有的系统干脆把 agent 移出环路。
 
-![运行时:慢的 agent 环路,下面的快控制环路和监视环路,以及 agent 离线写程序或训策略的路径](../assets/runtime.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/runtime-dark.svg">
+  <img alt="运行时:慢的 agent 环路,下面的快控制环路和监视环路,以及 agent 离线写程序或训策略的路径" src="../assets/runtime-light.svg" width="100%">
+</picture>
 
 <a name="d1"></a>
 

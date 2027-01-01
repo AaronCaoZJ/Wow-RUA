@@ -1,24 +1,35 @@
 #!/usr/bin/env python3
-"""Generate the repository's SVG figures (dark cards with a colored accent bar).
+"""Generate the repository's SVG figures (rounded cards with a colored accent bar).
 
 Run from the repository root:  python3 assets/make_figures.py
-Writes assets/axes.svg, assets/timeline.svg, assets/train_pipeline.svg and
-assets/runtime.svg. Edit the data inside each figure function and re-run.
+Writes a dark and a light version of each figure: assets/<name>-dark.svg and
+assets/<name>-light.svg for axes, timeline, train_pipeline and runtime. The
+Markdown pages pick one with <picture> and prefers-color-scheme. Edit the data
+inside each figure function and re-run.
 """
 import os
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 
-BG = "#111318"
-CARD = "#1a1d23"
-CHIP = "#22262d"
-BORDER = "#2e333b"
-DASH = "#4a505a"
-TEXT = "#e6edf3"
-MUTED = "#8b949e"
-LINE = "#6e7681"
-ORANGE = "#f0883e"
-BLUE, GREEN, CYAN, PURPLE, GRAY, YELLOW = "#4493f8", "#3fb950", "#39c5cf", "#a371f7", "#6e7681", "#d29922"
+THEMES = {
+    "dark": dict(BG="#111318", CARD="#1a1d23", CHIP="#22262d", BORDER="#2e333b", DASH="#4a505a", SEP="#30363d",
+                 TEXT="#e6edf3", MUTED="#8b949e", LINE="#6e7681", ORANGE="#f0883e", BLUE="#4493f8",
+                 GREEN="#3fb950", CYAN="#39c5cf", PURPLE="#a371f7", GRAY="#6e7681", YELLOW="#d29922", SHADOW=False),
+    "light": dict(BG="#f6f8fa", CARD="#ffffff", CHIP="#f6f8fa", BORDER="#d0d7de", DASH="#8c959f", SEP="#d0d7de",
+                  TEXT="#1f2328", MUTED="#59636e", LINE="#8c959f", ORANGE="#bc4c00", BLUE="#0969da",
+                  GREEN="#1a7f37", CYAN="#0a7e8c", PURPLE="#8250df", GRAY="#8c959f", YELLOW="#9a6700", SHADOW=True),
+}
+THEME = "dark"
+
+
+def use(theme):
+    """Switch the module-level palette; figure functions read it when they run."""
+    global THEME
+    THEME = theme
+    globals().update(THEMES[theme])
+
+
+use("dark")
 
 MONO = "SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace"
 SANS = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', "
@@ -71,20 +82,23 @@ class Fig:
         self.n += 1
         return f"c{self.n}"
 
-    def text(self, x, y, s, size=12, color=MUTED, weight=400, mono=False, anchor="start"):
+    def text(self, x, y, s, size=12, color=None, weight=400, mono=False, anchor="start"):
+        color = color or MUTED
         fam = MONO if mono else SANS
         self.body.append(
             f'<text x="{x:.1f}" y="{y:.1f}" font-family="{fam}" font-size="{size}" font-weight="{weight}" '
             f'fill="{color}" text-anchor="{anchor}">{esc(s)}</text>'
         )
 
-    def card(self, x, y, w, h, accent, key=None, name=None, details=(), dashed=False, fill=CARD, center=False):
+    def card(self, x, y, w, h, accent, key=None, name=None, details=(), dashed=False, fill=None, center=False):
         """A rounded card: optional mono key, bold name, muted detail lines (auto-wrapped)."""
         cid = self.uid()
+        fill = fill or CARD
+        shadow = ' filter="url(#sh)"' if SHADOW and not dashed else ""
         dash = f' stroke-dasharray="5 4"' if dashed else ""
         stroke = DASH if dashed else BORDER
         self.defs.append(f'<clipPath id="{cid}"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10"/></clipPath>')
-        self.body.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{stroke}"{dash}/>')
+        self.body.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{stroke}"{dash}{shadow}/>')
         if accent and not dashed:
             self.body.append(f'<rect x="{x}" y="{y}" width="4" height="{h}" fill="{accent}" clip-path="url(#{cid})"/>')
         pad = 18
@@ -110,11 +124,13 @@ class Fig:
                 self.text(cx, ty, s, 12, MUTED, 400, anchor=anchor)
             ty += heights[kind]
 
-    def pill(self, x, y, w, h, s, color=TEXT, stroke=BORDER):
+    def pill(self, x, y, w, h, s, color=None, stroke=None):
+        color, stroke = color or TEXT, stroke or BORDER
         self.body.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h/2}" fill="{CARD}" stroke="{stroke}"/>')
         self.text(x + w / 2, y + h / 2 + 4.5, s, 13, color, 600, anchor="middle")
 
-    def arrow(self, pts, label=None, lx=None, ly=None, color=LINE, dashed=False, lcolor=None, lweight=400, anchor="start", label2=None):
+    def arrow(self, pts, label=None, lx=None, ly=None, color=None, dashed=False, lcolor=None, lweight=400, anchor="start", label2=None):
+        color = color or LINE
         d = "M " + " L ".join(f"{px:.1f} {py:.1f}" for px, py in pts)
         mk = "ah_o" if color == ORANGE else "ah"
         dash = ' stroke-dasharray="5 4"' if dashed else ""
@@ -125,7 +141,7 @@ class Fig:
             self.text(lx, ly + 16, label2, 12, lcolor or MUTED, 400, anchor=anchor)
 
     def separator(self, y, label):
-        self.body.append(f'<line x1="30" y1="{y}" x2="{self.w-30}" y2="{y}" stroke="#30363d" stroke-dasharray="3 4"/>')
+        self.body.append(f'<line x1="30" y1="{y}" x2="{self.w-30}" y2="{y}" stroke="{SEP}" stroke-dasharray="3 4"/>')
         self.text(self.w - 30, y - 8, label, 12, MUTED, anchor="end")
 
     def band(self, x, y, s):
@@ -138,12 +154,16 @@ class Fig:
             '<marker id="ah_o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
             f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{ORANGE}"/></marker>'
         )
+        if SHADOW:
+            markers += ('<filter id="sh" x="-5%" y="-10%" width="110%" height="130%">'
+                        '<feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="#1f2328" flood-opacity="0.08"/></filter>')
         svg = (
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" width="{self.w}" height="{self.h}" '
             f'role="img" aria-label="{esc(self.label)}">'
             f'<title>{esc(self.label)}</title><defs>{markers}{"".join(self.defs)}</defs>'
             f'<rect width="{self.w}" height="{self.h}" rx="14" fill="{BG}"/>' + "".join(self.body) + "</svg>\n"
         )
+        name = name.replace(".svg", f"-{THEME}.svg")
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(svg)
 
@@ -190,7 +210,7 @@ def timeline():
     h = top + len(rows) * step + 40
     f = Fig(1120, h, "RUA 的发展脉络,2022 到 2026 年")
     lx = 200
-    f.body.append(f'<line x1="{lx}" y1="{top+ch/2}" x2="{lx}" y2="{top+(len(rows)-1)*step+ch/2}" stroke="#30363d" stroke-width="2"/>')
+    f.body.append(f'<line x1="{lx}" y1="{top+ch/2}" x2="{lx}" y2="{top+(len(rows)-1)*step+ch/2}" stroke="{SEP}" stroke-width="2"/>')
     for i, (date, color, name, works, note) in enumerate(rows):
         y = top + i * step
         f.text(lx - 24, y + ch / 2 + 5, date, 13, TEXT if i >= 2 else MUTED, 600, mono=True, anchor="end")
@@ -271,8 +291,10 @@ def runtime():
 
 
 if __name__ == "__main__":
-    axes()
-    timeline()
-    train_pipeline()
-    runtime()
-    print("wrote axes.svg, timeline.svg, train_pipeline.svg, runtime.svg")
+    for theme in THEMES:
+        use(theme)
+        axes()
+        timeline()
+        train_pipeline()
+        runtime()
+    print("wrote", ", ".join(f"{n}-{t}.svg" for n in ("axes", "timeline", "train_pipeline", "runtime") for t in THEMES))

@@ -26,11 +26,17 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
 
 起点是 2026-09-03 GPT-6 Astra 发布。此后的主题依次是 harness → 对照与后训练 → 提速 → 降低训练成本,产品化和竞赛同时进行。
 
-![发展脉络:2022 到 2026 年 RUA 的各个阶段,2026-09-03 GPT-6 Astra 发布是起点](assets/timeline.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/timeline-dark.svg">
+  <img alt="发展脉络:2022 到 2026 年 RUA 的各个阶段,2026-09-03 GPT-6 Astra 发布是起点" src="assets/timeline-light.svg" width="100%">
+</picture>
 
 ## 🧭 四个轴的方向
 
-![四个轴的关系:训练给 RL 热启动,RL 定下的思考额度决定效率;架构决定 RL 能否起步、示教能否用仿真真值生成](assets/axes.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/axes-dark.svg">
+  <img alt="四个轴的关系:训练给 RL 热启动,RL 定下的思考额度决定效率;架构决定 RL 能否起步、示教能否用仿真真值生成" src="assets/axes-light.svg" width="100%">
+</picture>
 
 ### 🏋️ 1. 训练方法
 
@@ -118,7 +124,7 @@ git show FETCH_HEAD:README.md > awesome-rua-vla-wam.md
 
 然后把上游新增的 RUA 条目和综述对一遍,漏收的补进综述。
 
-📐 **图。** 四张图由 `assets/make_figures.py` 生成,改数据后重跑 `python3 assets/make_figures.py`。
+📐 **图。** 四张图由 `assets/make_figures.py` 生成,每张都有深色和浅色两份(`*-dark.svg`、`*-light.svg`),页面用 `<picture>` 按 GitHub 的主题自动切换。改数据后重跑 `python3 assets/make_figures.py`。
 
 ## 🙏 致谢
 

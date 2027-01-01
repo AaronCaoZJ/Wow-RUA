@@ -20,7 +20,10 @@
 
 各部分怎么连起来:通用 VLM(可选持续预训练)用五类监督之一做 SFT,或做 RL,或两者都做。
 
-![训练流程:通用 VLM 可选持续预训练,用五类监督来源之一做 SFT,或做 RL,或两者都做](../assets/train_pipeline.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/train_pipeline-dark.svg">
+  <img alt="训练流程:通用 VLM 可选持续预训练,用五类监督来源之一做 SFT,或做 RL,或两者都做" src="../assets/train_pipeline-light.svg" width="100%">
+</picture>
 
 <a name="s1"></a>
 
