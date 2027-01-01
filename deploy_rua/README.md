@@ -1,4 +1,4 @@
-# Deploy RUA: Efficiency Design and Runtime Architecture
+# ⚡ Deploy RUA: Efficiency Design and Runtime Architecture
 
 How Robot-Use Agents (RUAs) are made fast enough to run on robots: how long one model call takes, how many calls an episode needs, and how the runtime is arranged so the robot does not wait for the model. Training methods and model-side architecture are in [Train RUA](../train_rua/README.md).
 
@@ -8,14 +8,36 @@ All numbers are self-reported by each paper unless stated otherwise; hardware an
 
 **Contents**
 
-1. [Four ways to measure latency](#1-four-ways-to-measure-latency)
-2. [Latency at a glance](#2-latency-at-a-glance)
-3. [Faster single calls](#3-faster-single-calls)
-4. [Fewer calls per episode](#4-fewer-calls-per-episode)
-5. [Runtime architecture](#5-runtime-architecture)
-6. [Real-time and dynamic tasks](#6-real-time-and-dynamic-tasks)
-7. [Status of claims](#7-status-of-claims)
-8. [Open questions and experiments worth running](#8-open-questions-and-experiments-worth-running)
+1. ⏱️ [Four ways to measure latency](#1-four-ways-to-measure-latency)
+2. 📊 [Latency at a glance](#2-latency-at-a-glance)
+3. 🏎️ [Faster single calls](#3-faster-single-calls)
+4. 🔁 [Fewer calls per episode](#4-fewer-calls-per-episode)
+5. ⚙️ [Runtime architecture](#5-runtime-architecture)
+6. 🏃 [Real-time and dynamic tasks](#6-real-time-and-dynamic-tasks)
+7. ✅ [Status of claims](#7-status-of-claims)
+8. ❓ [Open questions and experiments worth running](#8-open-questions-and-experiments-worth-running)
+
+How the runtime is split: a slow agent loop makes decisions, fast loops below it execute and watch, and some systems move the agent out of the loop entirely.
+
+```mermaid
+flowchart TB
+    subgraph SLOW["🐢 Agent loop · 0.1–45 s per call"]
+        A["🤖 RUA<br/>frontier or trained model"] -- "pose, tool call or code" --> H["🧰 Harness"]
+        H -- "receipt and new image" --> A
+    end
+    subgraph FAST["⚡ Fast loops · 20 Hz to 1 kHz"]
+        C["Controller, VLA or learned policy"]
+        M["👀 Monitor or judge · 2–35 Hz"]
+    end
+    H --> C
+    M -- "brake" --> C
+    M -. "wake the agent" .-> A
+    subgraph OFF["📦 Agent out of the loop"]
+        P["Offline program or distilled policy<br/>TSAF, Cléo, COAP, SEEK"]
+    end
+    A -. "writes or trains offline" .-> P
+    P --> C
+```
 
 ## 1. Four ways to measure latency
 

@@ -1,4 +1,4 @@
-# Train RUA: Training Methods, RL Design and Model-Side Architecture
+# 🏋️ Train RUA: Training Methods, RL Design and Model-Side Architecture
 
 How open Robot-Use Agents (RUAs) are trained: where the supervision comes from, how the RL recipes differ, which base models are used, and which architecture choices are trained into the weights. Efficiency and runtime design are in [Deploy RUA](../deploy_rua/README.md).
 
@@ -8,15 +8,37 @@ All numbers are self-reported by each paper unless stated otherwise. Benchmarks,
 
 **Contents**
 
-1. [Method taxonomy](#1-method-taxonomy)
-2. [Where the data comes from](#2-where-the-data-comes-from)
-3. [RL design](#3-rl-design)
-4. [Base models and continued pretraining](#4-base-models-and-continued-pretraining)
-5. [Model-side architecture](#5-model-side-architecture)
-6. [Status of claims](#6-status-of-claims)
-7. [Open questions and experiments worth running](#7-open-questions-and-experiments-worth-running)
-8. [Index of trained RUAs](#8-index-of-trained-ruas)
-9. [More trained works](#9-more-trained-works)
+1. 🧩 [Method taxonomy](#1-method-taxonomy)
+2. 📚 [Where the data comes from](#2-where-the-data-comes-from)
+3. 🎯 [RL design](#3-rl-design)
+4. 🧱 [Base models and continued pretraining](#4-base-models-and-continued-pretraining)
+5. 🧠 [Model-side architecture](#5-model-side-architecture)
+6. ✅ [Status of claims](#6-status-of-claims)
+7. ❓ [Open questions and experiments worth running](#7-open-questions-and-experiments-worth-running)
+8. 🗂️ [Index of trained RUAs](#8-index-of-trained-ruas)
+9. 📎 [More trained works](#9-more-trained-works)
+
+How the pieces fit: a general VLM, optionally given continued pretraining, is trained with SFT on one of five supervision sources, with RL, or with both.
+
+```mermaid
+flowchart TB
+    B["🧠 General VLM<br/>Qwen, 2B–27B"] --> CPT["🧱 Continued pretraining<br/>SPAR, η0, MidRobo"]
+    B --> SUP
+    CPT --> SUP
+    subgraph SUP["📚 Supervision sources"]
+        direction LR
+        S1["Teacher distillation<br/>Fast-RUA, AuroRUA, Guava, Second Nature"]
+        S2["Privileged simulation scripts<br/>Datum, PodeRUA"]
+        S3["Agent-synthesized environments<br/>RoMA, PRIME"]
+        S4["Real-robot data<br/>SPAR"]
+        S5["Failure-recovery data<br/>PodeRUA, Datum, Lento"]
+    end
+    SUP --> SFT["SFT"]
+    SFT --> RL["🎯 RL<br/>multi-turn, group-relative advantage"]
+    B -- "pure RL with curricula<br/>PEAR, Neso, RUA-R1, PRIME" --> RL
+    SFT --> OUT["🤖 Trained RUA"]
+    RL --> OUT
+```
 
 ## 1. Method taxonomy
 
