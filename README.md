@@ -18,6 +18,8 @@
 
 **Robot-Use Agents (RUAs)**
 - 🌐 [Robot-Use Agents](#robot-use-agents)
+- 🏋️ [Train RUA](train_rua/README.md): training methods, RL design, model-side architecture
+- 🚀 [Deploy RUA](deploy_rua/README.md): efficiency design, runtime architecture
 
 **Vision-Language-Action (VLA) Models**
 - 🧠 [VLA Models](#vla-models)
