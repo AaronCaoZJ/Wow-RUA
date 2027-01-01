@@ -1,4 +1,4 @@
-# 🤖 Wow-RUA
+# Wow-RUA
 
 **Robot-Use Agent(RUA):怎么训、怎么提速、往哪里走。**
 
@@ -40,29 +40,29 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
 
 ### 🏋️ 1. 训练方法
 
-**📍 现状**
+**现状**
 
 - 监督有五个来源:蒸馏前沿或开源 agent、仿真特权脚本、agent 合成的环境、真机数据,以及刻意构造的失败恢复数据。
 - 老师模型正在被拿掉。[Datum](https://arxiv.org/abs/2612.35146) 和 [PodeRUA](https://arxiv.org/abs/2612.45377) 用仿真真值生成示教;PodeRUA 的 2B 模型不调前沿模型,LIBERO 就到 90.2%。
 - 具身持续预训练目前只多约 1.5–3 点([η0](https://arxiv.org/abs/2612.40976)、[MidRobo](https://arxiv.org/abs/2612.43021))。
 
-**🔭 方向**
+**方向**
 
 - 让监督量随仿真扩展,而不是随老师调用或人类示教扩展。
 - 把恢复数据当成必需品:去掉它,PodeRUA 的 RoboDojo 从 30.1% 降到 23.8%。
 - 动作原生主干是还没下定论的押注。π1 的消融里,专门训练的主干每小时长程成功 9.8 次,现成 Qwen3-VL 主干 3.4 次;RUA 一侧还没人做过这个对比。
 
-**❓ 开放问题:** 文本动作本身有没有好处?同底座、同数据,比较文本动作和连续动作头。→ [Train RUA §2、§4](train_rua/README.md#s2)
+**开放问题:** 文本动作本身有没有好处?同底座、同数据,比较文本动作和连续动作头。→ [Train RUA §2、§4](train_rua/README.md#s2)
 
 ### 🎯 2. RL 设计
 
-**📍 现状**
+**现状**
 
 - 配方已经收敛:一回合是多轮对话,组内算相对优势,整回合的 token 共享同一优势,全成或全败的组丢弃。
 - 算力从约 5 万 H100 等效小时([PEAR](https://arxiv.org/abs/2611.18562))降到 3k–11k GPU 小时。
 - 纯 RL 不掉通用能力(4 例没有可测下降);SFT 路线会掉一些(Datum 的 ERQA 50.0→46.5)。
 
-**🔭 方向**
+**方向**
 
 - 用接口和课程解决冷启动,不靠示教。照 PEAR 的做法直接对 4B 模型做 RL,1,952 次尝试只成功 4 次;代码接口、课程和脚本示教 SFT 能解决。
 - 特权信息只进奖励(Robota-PD 的老师、CaPtain 的物理 critic、Neso 的进度),测试时都不需要。
@@ -70,16 +70,16 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
 - 把思考额度写进奖励:[PEAR-Go](https://arxiv.org/abs/2612.29072) 每回合生成的 token 少 78%。
 - 在线蒸馏成了 RL 的对手:[Robo-MOPD](https://arxiv.org/abs/2611.30997) 在 LIBERO-10 上比在线 RL 高 13.0 点。
 
-**❓ 开放问题:** 留出任务上的泛化。目前只有 PRIME 和 RoMA 做了全留出评测。→ [Train RUA §3](train_rua/README.md#s3)
+**开放问题:** 留出任务上的泛化。目前只有 PRIME 和 RoMA 做了全留出评测。→ [Train RUA §3](train_rua/README.md#s3)
 
 ### ⚡ 3. 效率
 
-**📍 现状**
+**现状**
 
 - 前沿模型每次调用 5–45 秒;训练过的开源 RUA 每步 0.09–1 秒;60 Hz 版 π0.5 每次调用 9.64 ms。
 - 按一回合的模型总时间算,2B 的 PodeRUA 已经少于未加速的 π0.5(0.6 对 4.1 秒)。
 
-**🔭 方向**
+**方向**
 
 - 推理越来越短,甚至不推理:PEAR 每次决策约 3.23k 思考 token,FlashRobo 中位数 454,Lento 和 JevBot 不写。
 - 把 LLM 推理服务的手段搬到机器人上。PodeRUA 裁掉输出层用不到的行、用 8 位权重、按代码模板做投机解码,每轮从 1.17 秒降到 0.22 秒。[Guava](https://arxiv.org/abs/2606.18363) 蒸馏出的 4B 每次调用 0.587 秒,走 API 的老师要 4.168 秒。
@@ -88,7 +88,7 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
   - 少审查:[FastHarness](https://arxiv.org/abs/2610.31427) 每回合 token 从 1.83M 降到 0.93M;
   - 把接触交给策略:[EBench](https://arxiv.org/abs/2610.35832) 每次成功的成本从 16.82 美元降到 4.99 美元。
 
-**❓ 开放问题:** 对等的比较。PodeRUA 对 π0.5 只有这一篇论文,对比的 π0.5 还没加速。→ [Deploy RUA §2–4](deploy_rua/README.md#d2)
+**开放问题:** 对等的比较。PodeRUA 对 π0.5 只有这一篇论文,对比的 π0.5 还没加速。→ [Deploy RUA §2–4](deploy_rua/README.md#d2)
 
 ### 🏗️ 4. 架构
 
@@ -104,9 +104,9 @@ RUA 是自己操作机器人的通用基础模型:测试时动作由模型本身
 - 把快环路放在模型下面。[ForceHarness](https://arxiv.org/abs/2611.21099) 在冻结的 Astra 下面跑 1 kHz 力控,6 个真机力控任务从 2/60 到 54/60;[LiveRUA](https://arxiv.org/abs/2612.34811) 触发后 156.8 ms 刹停。
 - 把 agent 移出快环路。[TSAF](https://arxiv.org/abs/2612.32909) 把 agent 蒸馏成视觉运动策略,3 个真机动态任务 75% / 65% / 45%;同一个 agent 直接控制是 0%。
 
-**🔭 方向:** 先跑程序,失败了才调模型,快控制器始终在线。
+**方向:** 先跑程序,失败了才调模型,快控制器始终在线。
 
-**❓ 开放问题:** 同一批任务、仿真不暂停,比较全在线 agent、离线程序、失败时唤起 agent 的程序三种做法。→ [Train RUA §5](train_rua/README.md#s5)、[Deploy RUA §5–6](deploy_rua/README.md#d5)
+**开放问题:** 同一批任务、仿真不暂停,比较全在线 agent、离线程序、失败时唤起 agent 的程序三种做法。→ [Train RUA §5](train_rua/README.md#s5)、[Deploy RUA §5–6](deploy_rua/README.md#d5)
 
 ## 🔄 同步
 
