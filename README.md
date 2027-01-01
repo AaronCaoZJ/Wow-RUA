@@ -26,50 +26,11 @@ Numbers are self-reported by each paper unless noted. Status as of 2027-01-01.
 
 GPT-6 Astra's release on 2026-09-03 started the field. The topics since then ran harness → controlled studies and post-training → speed → cheaper training, with products and competitions alongside.
 
-```mermaid
-timeline
-    title Robot-Use Agents, 2022 to 2026
-    section Before GPT-6 Astra
-        2022–2025 : Prehistory · SayCan, Code as Policies, VoxPoser : humans write the skills, the LLM picks them
-        2026-03 to 08 : Groundwork · CaP-X, ENPIRE, RoboDojo, Harness VLA : code policies benchmarked, agents orchestrate VLAs
-    section After GPT-6 Astra
-        2026-09 : Trigger · GPT-6 Astra, Show-Harness, Robo-Harness K1 : zero-shot arm control becomes consensus
-        2026-10 : Frozen model plus harness · OpenRUA, Astranomy, COAP : 80–99% on benchmarks, CaPtain is the first open post-training
-        2026-11 : Controlled studies and post-training · AMP1, JustRUA, X-Harness : PEAR learns direct control with simulation RL
-        2026-12 early : Speed and local deployment · Fast-RUA, PyRUA-Coder, Lento, SPAR : 0.1–1 s per step
-        2026-12 late : Comparison and cheaper training · π1, PEAR-Go, Datum, RUA-R1 : cheaper RL and cold start, asynchronous execution
-    section In parallel
-        2026-10 to 12 : Products and competitions · Gemini 4 Argon for Robotics, Robocurve : BEHAVIOR 2026 and PhyRC 2027 won by frozen models with offline programs
-```
+![Timeline: how Robot-Use Agents developed from 2022 to 2026, with the GPT-6 Astra release on 2026-09-03](assets/timeline.svg)
 
 ## 🧭 Directions by axis
 
-```mermaid
-mindmap
-  root((🤖 Robot-Use Agents))
-    🏋️ Training methods
-      Supervision without teacher calls
-      Failure-recovery data
-      Continued pretraining, +1.5–3 points so far
-      Action-native backbones, the open bet
-    🎯 RL design
-      Converged multi-turn recipe
-      Cold start through interface and curricula
-      Privileged information only in the reward
-      Thinking budgets in the reward
-      On-policy distillation as a rival to RL
-    ⚡ Efficiency
-      Shorter or no reasoning
-      Pruned vocabulary, quantization, speculative decoding
-      Distill or prune for local models
-      Fewer calls per episode
-    🏗️ Architecture
-      Action form decides trainability
-      Harness does the geometry
-      Overlap thinking and acting
-      Fast loops below the model
-      Agent moves out of the fast loop
-```
+![How the four axes connect: training gives RL a warm start, RL sets the thinking budget that drives efficiency, and architecture decides whether RL can start and whether demos can come from simulator ground truth](assets/axes.svg)
 
 ### 🏋️ 1. Training methods
 

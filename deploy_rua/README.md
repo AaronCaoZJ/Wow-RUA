@@ -19,25 +19,7 @@ All numbers are self-reported by each paper unless stated otherwise; hardware an
 
 How the runtime is split: a slow agent loop makes decisions, fast loops below it execute and watch, and some systems move the agent out of the loop entirely.
 
-```mermaid
-flowchart TB
-    subgraph SLOW["🐢 Agent loop · 0.1–45 s per call"]
-        A["🤖 RUA<br/>frontier or trained model"] -- "pose, tool call or code" --> H["🧰 Harness"]
-        H -- "receipt and new image" --> A
-    end
-    subgraph FAST["⚡ Fast loops · 20 Hz to 1 kHz"]
-        C["Controller, VLA or learned policy"]
-        M["👀 Monitor or judge · 2–35 Hz"]
-    end
-    H --> C
-    M -- "brake" --> C
-    M -. "wake the agent" .-> A
-    subgraph OFF["📦 Agent out of the loop"]
-        P["Offline program or distilled policy<br/>TSAF, Cléo, COAP, SEEK"]
-    end
-    A -. "writes or trains offline" .-> P
-    P --> C
-```
+![Runtime: the slow agent loop, the fast control and monitor loops below it, and the offline path where the agent writes programs or trains policies](../assets/runtime.svg)
 
 ## 1. Four ways to measure latency
 

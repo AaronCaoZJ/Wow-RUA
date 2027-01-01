@@ -20,25 +20,7 @@ All numbers are self-reported by each paper unless stated otherwise. Benchmarks,
 
 How the pieces fit: a general VLM, optionally given continued pretraining, is trained with SFT on one of five supervision sources, with RL, or with both.
 
-```mermaid
-flowchart TB
-    B["🧠 General VLM<br/>Qwen, 2B–27B"] --> CPT["🧱 Continued pretraining<br/>SPAR, η0, MidRobo"]
-    B --> SUP
-    CPT --> SUP
-    subgraph SUP["📚 Supervision sources"]
-        direction LR
-        S1["Teacher distillation<br/>Fast-RUA, AuroRUA, Guava, Second Nature"]
-        S2["Privileged simulation scripts<br/>Datum, PodeRUA"]
-        S3["Agent-synthesized environments<br/>RoMA, PRIME"]
-        S4["Real-robot data<br/>SPAR"]
-        S5["Failure-recovery data<br/>PodeRUA, Datum, Lento"]
-    end
-    SUP --> SFT["SFT"]
-    SFT --> RL["🎯 RL<br/>multi-turn, group-relative advantage"]
-    B -- "pure RL with curricula<br/>PEAR, Neso, RUA-R1, PRIME" --> RL
-    SFT --> OUT["🤖 Trained RUA"]
-    RL --> OUT
-```
+![Training pipeline: a general VLM, optionally given continued pretraining, is trained with SFT on one of five supervision sources, with RL, or with both](../assets/train_pipeline.svg)
 
 ## 1. Method taxonomy
 
