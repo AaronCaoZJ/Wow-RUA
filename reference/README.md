@@ -4,7 +4,7 @@
 
 PDF 只收许可允许转载的(CC 系列),放在 [`pdf/`](pdf/),原样未改;其余只给链接。被引数来自 OpenAlex,查询于 2027-01-01。
 
-## 用户挑选的五篇
+## 用户挑选的论文
 
 | 论文 | 出处 | 类型 | 被引 | PDF | 写法总结 |
 | --- | --- | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ PDF 只收许可允许转载的(CC 系列),放在 [`pdf/`](pdf/),原样未改;�
 | Diffusion Models for Robotic Manipulation: A Survey | [arXiv 2504.08438](https://arxiv.org/abs/2504.08438);Frontiers in Robotics and AI,2025 | 综述 | 126 | [有](pdf/2504.08438.pdf)(CC BY 4.0) | [diffusion-robotic-manipulation.md](diffusion-robotic-manipulation.md) |
 | Toward Agentic Robotics: A Large-Scale Study of Harness Design for Robot-Use Agents(X-Harness) | [arXiv 2611.34778](https://arxiv.org/abs/2611.34778),2026 | 研究论文 | – | [有](pdf/2611.34778.pdf)(CC BY 4.0) | [x-harness.md](x-harness.md) |
 | Robotic Reward Models in the Foundation-Model Era: A Survey and Capability Benchmark | [arXiv 2611.20741](https://arxiv.org/abs/2611.20741),2026 | 综述加基准 | – | [有](pdf/2611.20741.pdf)(CC BY 4.0) | [robotic-reward-models.md](robotic-reward-models.md) |
+| Toward Recursive Self-Improvement in Physical AI | [arXiv 2610.29677](https://arxiv.org/abs/2610.29677),2026 | 综述 | 20 | 无(arXiv 默认许可) | [recursive-self-improvement-physical-ai.md](recursive-self-improvement-physical-ai.md) |
 
 「Diffusion Models in Robotics: A Survey」这个标题查不到论文,最接近的是上表第三篇。
 
