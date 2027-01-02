@@ -163,7 +163,7 @@ RUA(robot-use agent)= 通用 VLM 像用电脑一样用机器人,和 VLA、WAM �
 
 | 方法 \\ 出口 | 直接动作 | 工具与代码 | 调度 VLA | 离线程序或策略 |
 | --- | --- | --- | --- | --- |
-| 零训练 | Show-Harness、GPT-Policy、SenseNova-RoboRSI、Embo-Harness | Astranomy、AMP1、OpenRUA、HexaShell、uni-robot-agent、ORA、HERON-WorldRUA、WorldRUA、ThinkLocoManip、ForceHarness、ACAP、LEAP、WoI-RUA | Harness VLA、Spotter |  |
+| 零训练 | Show-Harness、GPT-Policy、SenseNova、Embo-Harness | Astranomy、AMP1、OpenRUA、HexaShell、uni-robot-agent、ORA、HERON-WorldRUA、WorldRUA、ThinkLocoManip、ForceHarness、ACAP、LEAP、WoI-RUA | Harness VLA、Spotter |  |
 | 示教 SFT | Datum | Lento 1.0、PodeRUA |  |  |
 | 蒸馏老师 | Second Nature | Guava、AuroRUA |  |  |
 | 纯 RL | PEAR、PEAR-Go、Neso、Robota-PD | RUA-R1、η0-RL、PRIME |  |  |
@@ -186,7 +186,7 @@ RUA(robot-use agent)= 通用 VLM 像用电脑一样用机器人,和 VLA、WAM �
 | [Spotter](#b101295) | 09-29 | Griffith、清华、腾讯等 | 调度 VLA | 零训练 | VLA 主导执行,VLM 只在出错时纠正 | HF 1,★262 |
 | [OpenRUA](#b59129) | 10-01 | UCL, CMU | 工具与代码 | 零训练 | 只给终端和 ROS 2 文档 | HF 4,★267 |
 | [Astranomy](#b59431) | 10-14 | NVIDIA SRL | 工具与代码 | 零训练 | 同一模型测三种角色 | 代码开源 |
-| [SenseNova-RoboRSI](#b97938) | 10-15 | 商汤 | 直接动作 | 零训练 | 训练集示教建冻结知识包做 ICL | HF 132,★1,492 |
+| [SenseNova](#b97938) | 10-15 | 商汤 | 直接动作 | 零训练 | 训练集示教建冻结知识包做 ICL | HF 132,★1,492 |
 | [HexaShell](#b59825) | 10-16 | HexaFuture | 工具与代码 | 零训练 | 所有任务共享一套机器人 API | HF 41,★553 |
 | [ThinkLocoManip](#b99224) | 10-25 | 联想、NTU S-Lab、复旦 | 工具与代码 | 零训练 | 把移动当工具域的移动操作 harness | HF 未收录 |
 | [CaPtain](#b50672) | 10-29 | CUHK MMLab | 工具与代码 | SFT 后接 RL | 物理 critic 逐请求分配功劳 | HF 19,★182 |
@@ -261,7 +261,7 @@ Morphi、上海创智学院、复旦等 · 09-16(v2 12-29) · [arXiv](https://ar
 
 <a name="b97938"></a>
 
-#### SenseNova-RoboRSI
+#### SenseNova
 
 商汤 SenseNova · 10-15(v3 11-26) · [arXiv](https://arxiv.org/abs/2610.22471) · 出口:直接动作 · 方法:零训练 · 讨论度:HF 132 赞,★1,492,无训练权重 · 出处:全文(附录节选)
 
@@ -269,7 +269,7 @@ Morphi、上海创智学院、复旦等 · 09-16(v2 12-29) · [arXiv](https://ar
 - **感知与反馈**:动作表示换成方向指令 +2.50 点,换成关节角 −5.84 点;自适应分块 +4.44 点,固定每 4 步一块 −4.17 点。
 - **结果**:RoboDojo 27.6→81.9%(此前最高 29.6%),共测 12 个基准;官方榜上为 57.10 分、SR 49.17%。调度 π0.5 时,逐步审阅用 7.664M token,改成每 4 步审阅一次后 token 降 63.5%,成功率 23.61→25.83%。
 - **真机**:8 个平台零样本:刚体抓放 17/18,插头 0/11,导航 9/23。
-- **注意**:成本高:LIBERO-Long++ 每回合约 1M token、近 1 小时,RoboDojo 放宽步数后单回合超过 3 小时,约 98% 是缓存输入 token。知识包按任务从训练集示教建,81.9% 不能和 11 月新规则下的合规榜横比。论文标题是「Has GPT-6-Astra Achieved Embodied Intelligence?」,后文里常被引作 SenseNova-RoboRSI,和 8.7 的 RoboRSI(10-08)不是同一个工作。
+- **注意**:成本高:LIBERO-Long++ 每回合约 1M token、近 1 小时,RoboDojo 放宽步数后单回合超过 3 小时,约 98% 是缓存输入 token。知识包按任务从训练集示教建,81.9% 不能和 11 月新规则下的合规榜横比。论文标题是「Has GPT-6-Astra Achieved Embodied Intelligence?」,本综述称作 SenseNova;RoboDojo 榜单上的登记名是 SenseNova-RoboRSI,和 8.7 的 RoboRSI(10-08)不是同一个工作。
 
 <a name="b98671"></a>
 
@@ -279,7 +279,7 @@ NTU S-Lab、商汤、ACE Robotics 等 · 11-23 · [arXiv](https://arxiv.org/abs/
 
 - **架构**:GPT-6-Astra(xhigh)每次输出 8 步绝对末端位姿;短动作序列和 VLA 精修作为工具;图像 640×360。
 - **感知与反馈**:20 个任务 × 3 次逐项加减得出配方:图像从 224×126 提到 640×360,65.0→83.3%;加短动作序列工具 83.3→90.0%,用时 14.6→10.5 分钟;加 VLA 精修 96.7%;显式规划、异步执行和 12 条从失败提炼的提醒都没有帮助(提醒 65.0→60.0%)。
-- **结果**:完整 RoboLab-120 83.3%,此前最强的 SenseNova-RoboRSI 57.1%;推理强度 medium 58.3%、high 51.7%、xhigh 65.0%。
+- **结果**:完整 RoboLab-120 83.3%,此前最强的 SenseNova 57.1%;推理强度 medium 58.3%、high 51.7%、xhigh 65.0%。
 - **真机**:FR3,4 个任务 × 5 次,15/20,基线 7/20。
 - **注意**:结论是空间目标估计比底层动作生成更要紧;表中的 harness 时间没说明是否按回合计;砍掉视觉历史会让 KV cache 命中率从 95% 以上降到约 25%。
 
@@ -1079,7 +1079,7 @@ RL 的骨架没变:一回合是多轮对话,组内算相对优势,整回合的 t
 - **一轮多动作**:RUA-R1 每轮最多 4 个动作,LIBERO-PRO 比每轮单动作高 5.5 点。[FlashRobo](https://arxiv.org/abs/2612.36461) 自述"一次决策只出一个位姿",推理频率和控制频率仍然绑在一起。
 - **调用频率**
   - [Unified-RUA](https://arxiv.org/abs/2612.16356):88% 的轮次不思考,去掉思考路由只降 0.6 点。[E5prit](https://arxiv.org/abs/2612.43366):离线演化后,只有 1.8% 的回合调 LLM。
-  - 审查间隔:[FastHarness](https://arxiv.org/abs/2610.31427) 用跨回合记忆决定何时让 Astra 审查 π0.5,每回合 token 1.83M→0.93M;[SenseNova-RoboRSI](#b97938) 从逐步审阅改成每 4 步一次,token −63.5%,成功率不降。[EBench](https://arxiv.org/abs/2610.35832) 里 Astra 把动作交给 π0.5,每回合调用 42.6→23.7 次,每次成功成本 16.82→4.99 美元
+  - 审查间隔:[FastHarness](https://arxiv.org/abs/2610.31427) 用跨回合记忆决定何时让 Astra 审查 π0.5,每回合 token 1.83M→0.93M;[SenseNova](#b97938) 从逐步审阅改成每 4 步一次,token −63.5%,成功率不降。[EBench](https://arxiv.org/abs/2610.35832) 里 Astra 把动作交给 π0.5,每回合调用 42.6→23.7 次,每次成功成本 16.82→4.99 美元
   - 思考和执行分开:[Neso-Flash](https://arxiv.org/abs/2612.49170) 让同一模型的 Thinker 派生不思考的 Actor,LIBERO 动作吞吐 4.17 倍、成功回合墙钟快 2.18 倍;[Second Nature](https://arxiv.org/abs/2612.47702) 把熟悉任务合并成不思考的习惯模式,回合中位用时 162.9→10.8 s,熟悉任务上成功率不降
   - 代价:[ReCaP](https://arxiv.org/abs/2612.17848) 按需调用时 62%,同模型每步都调时 83%。
 - **每回合模型时间**:单次调用时间乘以一回合的调用次数。PodeRUA 一个成功回合约调用 3 次,模型时间共 0.6 s;同一张 A6000 上,π0.5 每次 0.155 s、调 26.7 次,共 4.1 s,Fast-WAM 2.1 s。这只算模型时间,不含机械臂执行;对比的 π0.5 没有加速,按 60 Hz 版每次 9.64 ms 粗算,26.7 次约 0.26 s(GPU 不同,只看数量级)。
@@ -1289,7 +1289,7 @@ PI 自测了 300 多个任务、8 个没见过的环境、1 万多回合。Astra
 | --- | --- |
 | 01-01 | 按新判据重分边界案例(见 2.1):先看执行的动作是否从模型自己的输出层出来,再看训练时是否预测未来画面;动作 token 的形式和作者命名不作判据。Ora 归 RUA,原 5.2 改为 3.4 的核心卡片,原 5.3 改为 5.2;π1、VTA 归 WAM;JevBot、PreMo 归 VLA,留在原处备查;Unified-RUA 归 RUA。2.1 范式表、2.4 总表、第 3 节总表、4.1–4.3、6.2 和延迟图随之更新。核心 47 篇,归档 219 条 |
 | 01-01 | 读了 8 篇候选的全文:WoI-RUA、Second Nature、MEMI 升为核心卡片,RoboMurphy 进 6.1 基准表;Neso-Flash、Reflex-RUA、RoboLesson、TermiAgent-RSI 留在归档,改用全文数字。订正:WoI-RUA 出口是工具与代码,RoboLesson 出口是工具与代码;Second Nature 的习惯模式靠 LoRA 训成,确属蒸馏老师。核心 46 篇,归档 219 条 |
-| 01-01 | 补漏:对照 awesome-rua-vla-wam 仓库的 RUA 列表,补入 9–11 月漏收的 17 篇和 Robodive;按四条标准,GPT-Policy、Spotter、SenseNova-RoboRSI、ThinkLocoManip、ForceHarness、Embo-Harness、ACAP、LEAP、Guava 升为核心卡片,Embodied First Exam 进 6.1,其余进归档;9.2 补 9 篇前史。扫 12-29 到 12-31 的 arXiv,新收 26 篇,只读了摘要,全部进归档。Ora 单列为 5.2(原 5.2 改为 5.3),2.1 加边界案例,4.1 RL 表和 4.3 加 Ora,延迟图加 Ora 和 Guava;4.3 加 ACAP、Guava、FastHarness 等效率证据;ORA 卡片改正运动准备的描述;FAR-1 补上 Amazon FAR。核心 43 篇,归档 223 条 |
+| 01-01 | 补漏:对照 awesome-rua-vla-wam 仓库的 RUA 列表,补入 9–11 月漏收的 17 篇和 Robodive;按四条标准,GPT-Policy、Spotter、SenseNova、ThinkLocoManip、ForceHarness、Embo-Harness、ACAP、LEAP、Guava 升为核心卡片,Embodied First Exam 进 6.1,其余进归档;9.2 补 9 篇前史。扫 12-29 到 12-31 的 arXiv,新收 26 篇,只读了摘要,全部进归档。Ora 单列为 5.2(原 5.2 改为 5.3),2.1 加边界案例,4.1 RL 表和 4.3 加 Ora,延迟图加 Ora 和 Guava;4.3 加 ACAP、Guava、FastHarness 等效率证据;ORA 卡片改正运动准备的描述;FAR-1 补上 Amazon FAR。核心 43 篇,归档 223 条 |
 | 01-01 | 第 4 节改为三条主线:训练与优化、接口与 harness、推理与部署,原 4.2 架构设计拆进这三节;4.1 新增「数据从哪来」,4.3 新增解码加速和每回合模型时间,按单次调用、调用次数、实时三组排;PodeRUA 从归档升为核心工作(核心 34 篇,归档 189 条);TL;DR 按现状和三条线分组 |
 | 12-31 | 结构改版:按出口和方法两个 tag 分类;核心工作 33 篇写成卡片,其中 15 篇是 12-16 以后发布的;其余 190 篇归档;原「已确立与未确立」「开放问题」两节拆成引用块,汇总表移到 TL;DR;新增 4.1 RL 设计、4.2 架构设计、6.4 安全 |
 | 12-31 | 结论变化:新增「在当前延迟下,在环 RUA 做不了动态任务」(已确立)和「能被实时打断并改目标」(部分成立);「能泛化到真正没见过的任务」由未确立改为部分成立;「能做接触丰富与动态任务」拆成在环和离线两条;「推理长度」拆成调用频率和单次推理强度;harness 设计空间新增上下文与遗忘、执行前预演两维 |
